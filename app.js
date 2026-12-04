@@ -117,8 +117,9 @@ function renderSchoolGrid(){
   var cnt={};
   loadAll().forEach(function(r){
     if(!r.school) return;
-    if(r.isLocal===false) return;      /* 名校精选只取深圳本地卷 */
+    if(r.isLocal===false) return;        /* 只取深圳本地卷 */
     if(r.city && r.city!=='深圳') return;
+    if(r.isSchool===false) return;       /* 区统考/市级模拟不进"名校精选" */
     cnt[r.school]=(cnt[r.school]||0)+1;
   });
   var arr=Object.keys(cnt).map(function(k){return {n:k,c:cnt[k]};}).sort(function(a,b){return b.c-a.c;}).slice(0,12);
@@ -570,15 +571,26 @@ function openSchoolList(){ go('schools'); }
 function renderSchools(){
   var box=$('schoolAll'); if(!box) return;
   var data=loadAll().filter(function(r){ return r.isLocal!==false && (!r.city||r.city==='深圳'); });
-  var cnt={};
-  data.forEach(function(r){ if(r.school) cnt[r.school]=(cnt[r.school]||0)+1; });
-  var arr=Object.keys(cnt).map(function(k){return {n:k,c:cnt[k]};}).sort(function(a,b){return b.c-a.c;});
-  if($('schoolTotal')) $('schoolTotal').textContent=arr.length+' 所 · '+data.length+' 组';
-  if(!arr.length){ box.innerHTML='<div class="noimg">暂无学校信息。</div>'; return; }
-  box.innerHTML=arr.map(function(x){
-    return '<button class="mode mini" onclick="startSchool(\''+esc(x.n).replace(/'/g,"\\'")+'\')">'+
-      '<h3>'+esc(x.n)+'</h3><div class="mt"><i>'+x.c+' 组</i></div></button>';
-  }).join('');
+  var sch={}, dist={};
+  data.forEach(function(r){
+    if(!r.school) return;
+    if(r.isSchool===false){ dist[r.school]=(dist[r.school]||0)+1; }
+    else { sch[r.school]=(sch[r.school]||0)+1; }
+  });
+  function mk(obj){
+    return Object.keys(obj).map(function(k){return {n:k,c:obj[k]};})
+      .sort(function(a,b){return b.c-a.c;})
+      .map(function(x){
+        return '<button class="mode mini" onclick="startSchool(\''+esc(x.n).replace(/'/g,"\\'")+'\')">'+
+          '<h3>'+esc(x.n)+'</h3><div class="mt"><i>'+x.c+' 组</i></div></button>';
+      }).join('');
+  }
+  var ns=Object.keys(sch).length, nd=Object.keys(dist).length;
+  if($('schoolTotal')) $('schoolTotal').textContent=ns+' 所 · '+nd+' 个区统考 · '+data.length+' 组';
+  var h='';
+  if(ns) h+='<div class="sh" style="margin:6px 0 10px"><h2 style="font-size:16px">学校卷</h2><span class="rt">'+ns+' 所</span></div><div class="modes">'+mk(sch)+'</div>';
+  if(nd) h+='<div class="sh" style="margin:24px 0 10px"><h2 style="font-size:16px">区统考 / 市级模拟卷</h2><span class="rt">'+nd+' 个</span></div><div class="modes">'+mk(dist)+'</div>';
+  box.innerHTML=h||'<div class="noimg">暂无学校信息。</div>';
 }
 
 
