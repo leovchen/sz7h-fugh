@@ -1,4 +1,4 @@
-const BUILD = 'm-2026-12-05-c';
+const BUILD = 'm-2026-12-05-d';
 const CORE = ['./','index.html','app.js','hb.js','data/mmeta.js','data/mlesson.js','data/m0.js','data/m1.js','data/m2.js'];
 self.addEventListener('install', e=>{
   e.waitUntil(caches.open(BUILD).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));
