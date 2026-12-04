@@ -1,1 +1,1 @@
-window.MMETA={"total": 251, "subs": 908, "papers": 108, "points": 39, "chunks": 3, "years": ["2020-2021", "2021-2022", "2022-2023", "2023-2024", "2024-2025", "2025-2026", "2026-2027"], "stages": ["月考", "期中", "期末"], "withImg": 142, "withTable": 104, "local": 189, "external": 62};
+window.MMETA={"total": 252, "subs": 911, "papers": 108, "points": 39, "chunks": 3, "years": ["2020-2021", "2021-2022", "2022-2023", "2023-2024", "2024-2025", "2025-2026", "2026-2027"], "stages": ["月考", "期中", "期末"], "withImg": 143, "withTable": 104, "local": 189, "external": 63};
