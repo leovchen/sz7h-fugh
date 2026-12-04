@@ -39,6 +39,7 @@ function go(name, push){
   if(name==='handbook') renderHandbook();
   if(name==='schools') renderSchools();
   if(name==='marks') renderMarks();
+  if(name==='cities') renderCities();
 }
 function goBack(){
   _hist.pop();
@@ -88,6 +89,13 @@ function renderHome(){
   renderUnitList();
   renderRanks();
   renderHbPreview();
+  /* 外地计数 */
+  (function(){
+    var ext=data.filter(function(r){ return r.isLocal===false || (r.city&&r.city!=='深圳'); });
+    var cs={}; ext.forEach(function(r){ cs[r.city]=(cs[r.city]||0)+1; });
+    set('m8n', Object.keys(cs).length+' 市');
+    set('m8q', ext.length+' 组');
+  })();
 }
 
 function hotPoints(data, topN){
@@ -107,7 +115,12 @@ function hotPoints(data, topN){
 function renderSchoolGrid(){
   var box=$('schoolGrid'); if(!box) return;
   var cnt={};
-  loadAll().forEach(function(r){ if(r.school) cnt[r.school]=(cnt[r.school]||0)+1; });
+  loadAll().forEach(function(r){
+    if(!r.school) return;
+    if(r.isLocal===false) return;      /* 名校精选只取深圳本地卷 */
+    if(r.city && r.city!=='深圳') return;
+    cnt[r.school]=(cnt[r.school]||0)+1;
+  });
   var arr=Object.keys(cnt).map(function(k){return {n:k,c:cnt[k]};}).sort(function(a,b){return b.c-a.c;}).slice(0,12);
   if(!arr.length){ box.innerHTML='<div class="noimg">暂无学校信息。</div>'; return; }
   box.innerHTML = arr.map(function(x){
@@ -203,18 +216,34 @@ function cardHTML(q, opt){
 
   if(q.stem) h+='<div class="mstem">'+paragraphs(q.stem)+'</div>';
 
+  /* 材料：文本为空时不渲染空框；已挂到材料的表格在材料内渲染 */
+  var renderedTbl={};
   (q.mats||[]).forEach(function(m,i){
-    h+='<div class="mat"><span class="mtag">材料'+matsNum(i)+'</span>'+
-       '<div class="mtext">'+splitSrc(m.text)+'</div>';
-    if(m.imgs&&m.imgs.length){
+    var hasText=!!(m.text||'').trim();
+    var hasImg=m.imgs&&m.imgs.length;
+    var hasTbl=m.tables&&m.tables.length;
+    if(!hasText && !hasImg && !hasTbl) return;
+    h+='<div class="mat"><span class="mtag">材料'+matsNum(i)+'</span>';
+    if(hasText) h+='<div class="mtext">'+splitSrc(m.text)+'</div>';
+    if(hasImg){
       h+='<div class="mimgs">'+m.imgs.map(function(u){
         return '<img src="'+u+'" alt="材料'+(i+1)+'配图" loading="lazy">';
       }).join('')+'</div>';
     }
+    if(hasTbl){
+      (m.tables||[]).forEach(function(ti){
+        var t=(q.tables||[])[ti];
+        if(t){ h+='<div class="tblwrap">'+t+'</div>'; renderedTbl[ti]=1; }
+      });
+    }
     h+='</div>';
   });
 
-  (q.tables||[]).forEach(function(t){ h+='<div class="tblwrap">'+t+'</div>'; });
+  /* 未归属材料的表格，单独渲染（避免重复） */
+  (q.tables||[]).forEach(function(t,i){
+    if(renderedTbl[i]) return;
+    h+='<div class="tblwrap">'+t+'</div>';
+  });
 
   var used={};
   (q.mats||[]).forEach(function(m){ (m.imgs||[]).forEach(function(u){ used[u]=1; }); });
@@ -287,9 +316,23 @@ function ansHTML(q){
   var ans=String(q.ans||'').trim(), exp=String(q.exp||'').trim();
   var aParts=splitBySub(ans);
   var eParts=splitBySub(exp);
+  var subs=q.subs||[];
   var h='';
 
-  /* 有分问结构 → 逐问：答案 + 该问解析 */
+  /* 优先用数据层已拆分好的 subs[].exp（最准） */
+  if(aParts.length>1 && subs.length && subs.some(function(s){ return (s.exp||'').trim(); })){
+    aParts.forEach(function(p){
+      h+='<div class="qblock">'+
+         '<div class="qans"><div class="qn">第 '+p.no+' 问 答案</div><div class="qt">'+esc(p.text)+'</div></div>';
+      var sp=subs.filter(function(x){ return x.no===p.no; })[0];
+      var e=sp&&(sp.exp||'').trim();
+      if(e) h+='<div class="mexp"><span class="eh">第 '+p.no+' 问 解析</span><div class="eb">'+esc(e)+'</div></div>';
+      h+='</div>';
+    });
+    return h;
+  }
+
+  /* 其次：按解析里的 (N) 编号配 */
   if(aParts.length>1){
     var eMap={};
     eParts.forEach(function(p){ eMap[p.no]=p.text; });
@@ -526,7 +569,8 @@ function showUnit(u,node){
 function openSchoolList(){ go('schools'); }
 function renderSchools(){
   var box=$('schoolAll'); if(!box) return;
-  var data=loadAll(), cnt={};
+  var data=loadAll().filter(function(r){ return r.isLocal!==false && (!r.city||r.city==='深圳'); });
+  var cnt={};
   data.forEach(function(r){ if(r.school) cnt[r.school]=(cnt[r.school]||0)+1; });
   var arr=Object.keys(cnt).map(function(k){return {n:k,c:cnt[k]};}).sort(function(a,b){return b.c-a.c;});
   if($('schoolTotal')) $('schoolTotal').textContent=arr.length+' 所 · '+data.length+' 组';
@@ -535,6 +579,34 @@ function renderSchools(){
     return '<button class="mode mini" onclick="startSchool(\''+esc(x.n).replace(/'/g,"\\'")+'\')">'+
       '<h3>'+esc(x.n)+'</h3><div class="mt"><i>'+x.c+' 组</i></div></button>';
   }).join('');
+}
+
+
+/* ===================== 外地真题 ===================== */
+function openCityList(){ go('cities'); }
+function renderCities(){
+  var box=$('cityAll'); if(!box) return;
+  var data=loadAll().filter(function(r){ return r.isLocal===false || (r.city&&r.city!=='深圳'); });
+  var cnt={};
+  data.forEach(function(r){
+    var c=r.city||'外地';
+    cnt[c]=(cnt[c]||0)+1;
+  });
+  var arr=Object.keys(cnt).map(function(k){ return {n:k,c:cnt[k]}; }).sort(function(a,b){return b.c-a.c;});
+  if($('cityTotal')) $('cityTotal').textContent=arr.length+' 市 · '+data.length+' 组';
+  if(!arr.length){ box.innerHTML='<div class="noimg">暂无外地卷。</div>'; return; }
+  box.innerHTML=arr.map(function(x){
+    return '<button class="mode mini" onclick="startCity(\''+esc(x.n)+'\')">'+
+      '<h3>'+esc(x.n)+'</h3><div class="mt"><i>'+x.c+' 组</i></div></button>';
+  }).join('');
+  /* 顶部计数 */
+  var m8n=$('m8n'), m8q=$('m8q');
+  if(m8n) m8n.textContent=arr.length+' 市';
+  if(m8q) m8q.textContent=data.length+' 组';
+}
+function startCity(c){
+  var d=loadAll().filter(function(r){ return (r.city||'外地')===c; });
+  startQuiz(d, c+'卷');
 }
 
 /* ===================== 待复习本 ===================== */
@@ -639,6 +711,7 @@ window.doSearch=doSearch; window.revealAns=revealAns; window.rate=rate;
 window.toggleMark=toggleMark; window.prevQ=prevQ; window.nextQ=nextQ;
 window.quitQuiz=quitQuiz; window.hbJump=hbJump; window.exportHandbookPDF=exportHandbookPDF;
 window.openSchoolList=openSchoolList; window.openMarkPage=openMarkPage;
+window.openCityList=openCityList; window.startCity=startCity; window.renderCities=renderCities;
 window.copyQid=copyQid; window.hbFromHome=hbFromHome;
 
 })();
