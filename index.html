@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="m-2026-12-04-a">
+<meta name="build" content="m-2026-12-05-b">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f4f1e8">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2213%22%20fill%3D%22%232f5a44%22/%3E%3Cpath%20d%3D%22M32%2018v28%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223.4%22%20stroke-linecap%3D%22round%22%20opacity%3D%22.55%22/%3E%3Cpath%20d%3D%22M14%2017c6-2.6%2012-2.6%2018%200v29c-6-2.6-12-2.6-18%200V17z%22%20fill%3D%22%23fff%22%20opacity%3D%22.96%22/%3E%3Cpath%20d%3D%22M50%2017c-6-2.6-12-2.6-18%200v29c6-2.6%2012-2.6%2018%200V17z%22%20fill%3D%22%23fff%22%20opacity%3D%22.82%22/%3E%3Cpath%20d%3D%22M19%2024h8M19%2030h8M37%2024h8M37%2030h8%22%20stroke%3D%22%232f5a44%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20opacity%3D%22.65%22/%3E%3C/svg%3E">
@@ -848,6 +848,73 @@ footer b{color:var(--ink2)}
 .mode.mini .go{display:none}
 .mode.mini:hover{border-color:var(--green);background:var(--green-soft)}
 
+
+/* ===================== 本轮改动 ===================== */
+
+/* ① 全站字体统一为黑体（默认无衬线） */
+body,.mcard,.mstem,.mat .mtext,.sub .stx,.qans .qt,.mexp .eb,
+.mode h3,.mode p,.lr .lt,.rk .t,.hbch h3,.hbch h4,.hbch p,.hbch li{
+  font-family:var(--sans) !important;
+}
+.hero h1,.sh h2,.sec h2{font-family:var(--sans) !important;font-weight:700}
+
+/* ② 来源行（学选择题题库） */
+.srcfoot{margin-top:16px;padding-top:12px;border-top:1px dashed var(--line);
+  font-size:12px;color:var(--ink4);line-height:1.8;word-break:break-all}
+
+/* ③ 答案 + 该问解析配对成块 */
+.qblock{margin-bottom:12px}
+.qblock:last-child{margin-bottom:0}
+.qblock .qans{margin-bottom:8px}
+.qblock .mexp{margin-top:0}
+
+/* ④ 下一题按钮靠最右 */
+.mact{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+/* 下一题固定在最右：让 btnNext 排到最后，其余元素靠左 */
+.mact{align-items:center}
+.mact #btnNext{order:99;margin-left:auto}
+.mact #btnPrev{order:1}
+.mact #btnMark{order:2}
+.mact .qt{order:3;margin-left:4px}
+@media(max-width:620px){ .mact #btnNext{margin-left:0;width:100%;justify-content:center} }
+
+/* ⑤ 单元导航更醒目（首页 + 按课时页） */
+.ub{border:1px solid var(--line2);border-radius:12px;overflow:hidden;margin-bottom:11px;
+  background:var(--card);box-shadow:0 1px 2px rgba(60,50,35,.05)}
+.ub .uh{display:flex;align-items:center;gap:12px;width:100%;padding:15px 18px;text-align:left;
+  background:linear-gradient(180deg,#fbf9f0,#f6f2e4);border-left:4px solid var(--green);
+  transition:.15s;cursor:pointer}
+.ub .uh:hover{background:linear-gradient(180deg,#f6f3e6,#efe9d6)}
+.ub .ui{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ub .ui b{font-size:15.5px;color:var(--green);font-weight:700;letter-spacing:.01em}
+.ub .ui span{font-size:12.5px;color:var(--ink2);line-height:1.5}
+.ub .uc{font-size:12px;color:var(--ink3);background:var(--card2);border:1px solid var(--line);
+  border-radius:7px;padding:3px 9px;white-space:nowrap}
+.ub .uc b{color:var(--green);font-size:14px;font-variant-numeric:tabular-nums}
+.ub .expbtn{font-size:12px;color:var(--ink3);display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.ub .car{transition:.2s}
+.ub.open .car{transform:rotate(180deg)}
+.ub .ls{display:none;padding:4px 8px 8px}
+.ub.open .ls{display:block}
+/* 课时行更清晰 */
+.ub .lr{display:flex;align-items:center;gap:11px;width:100%;padding:10px 12px;text-align:left;
+  border-radius:8px;transition:.13s;border-bottom:1px solid #f2ecdb}
+.ub .lr:last-child{border-bottom:none}
+.ub .lr:hover{background:var(--green-soft)}
+.ub .lr .ln{font-size:12px;font-weight:700;color:var(--green);background:var(--green-soft);
+  border-radius:5px;padding:2px 8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ub .lr .lt{flex:1;min-width:0;font-size:14px;color:var(--ink)}
+.ub .lr .lc{font-size:12px;color:var(--ink4);white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* 表格横向滚动更明显 */
+.tblwrap{overflow-x:auto;margin:14px 0;border-radius:8px}
+.passage-table{min-width:0}
+
+/* 打印：来源行保留 */
+@media print{
+  .srcfoot{border-top:1px solid #ddd;color:#666}
+}
+
 </style>
 </head>
 <body>
@@ -895,41 +962,69 @@ footer b{color:var(--ink2)}
     </div>
   </div>
 
-  <!-- 演示卡 -->
+  <!-- 01 练习方式 -->
   <div class="sec">
-    <div class="sh"><span class="sn">00</span><h2>题目长什么样</h2><span class="rt">直接看一组</span></div>
-    <p class="ssub">材料、配图、表格完整呈现；先写自己的答案，再展开参考答案与逐问解析。</p>
-    <div id="demoBox"></div>
-  </div>
-
-  <!-- 练习入口 -->
-  <div class="sec">
-    <div class="sh"><span class="sn">01</span><h2>选一种方式，开始练</h2><span class="rt">四种刷法</span></div>
+    <div class="sh"><span class="sn">01</span><h2>选一种方式，开始练</h2><span class="rt">九个入口</span></div>
     <p class="ssub">主观题不自动判分：先独立思考，写完再点「查看答案」对答案、看逐问解析，然后自评。</p>
     <div class="modes">
-      <button class="mode" onclick="startSeq()">
-        <span class="ser">01</span><span class="idx">系统复习</span>
-        <h3>全题库顺序刷题</h3>
-        <p>按 单元 → 课时 → 考点 顺序，从头到尾过完全库材料题。</p>
-        <div class="mt"><i id="m1n">0 组</i><i id="m1s">0 问</i></div>
-        <span class="go">开始顺序刷题 →</span>
+      <button class="mode" onclick="go('points')">
+        <span class="ser">01</span><span class="idx">专项突破</span>
+        <h3>按课时练习</h3>
+        <p>单元 → 课时 → 考点逐层展开，哪一课没吃透就点哪一课。</p>
+        <div class="mt"><i id="m1l">0 课</i><i id="m1p">0 考点</i></div>
+        <span class="go">开始练习 →</span>
       </button>
       <button class="mode" onclick="startRandom()">
         <span class="ser">02</span><span class="idx">快速自测</span>
         <h3>随机练习</h3>
-        <p>随机抽一组材料题，练完可继续下一组，适合考前保持手感。</p>
-        <div class="mt"><i>全库随机</i><i>连续出题</i></div>
-        <span class="go">开始随机练习 →</span>
+        <p>全库随机抽一组材料题，练完可继续下一组，保持考前手感。</p>
+        <div class="mt"><i>全库随机</i><i id="m2n">0 组</i></div>
+        <span class="go">开始练习 →</span>
       </button>
-      <button class="mode" onclick="go('points')">
-        <span class="ser">03</span><span class="idx">专项突破</span>
-        <h3>按课时 / 考点练习</h3>
-        <p>单元 → 课时 → 考点逐层展开，哪一课没吃透就点哪一课。</p>
-        <div class="mt"><i id="m3l">0 课</i><i id="m3p">0 考点</i></div>
-        <span class="go">进入课时地图 →</span>
+      <button class="mode" onclick="startHot()">
+        <span class="ser">03</span><span class="idx">考前冲刺</span>
+        <h3>高频冲刺</h3>
+        <p>只练考得最多的考点，把必考内容先拿稳。</p>
+        <div class="mt"><i>TOP 10 考点</i><i id="m3q">0 组</i></div>
+        <span class="go">开始练习 →</span>
+      </button>
+      <button class="mode" onclick="startStage('期末')">
+        <span class="ser">04</span><span class="idx">期末专场</span>
+        <h3>期末真题</h3>
+        <p>只做期末卷的材料题，按学期末考试的要求练整卷节奏。</p>
+        <div class="mt"><i id="m4n">0 组</i><i>期末卷</i></div>
+        <span class="go">开始练习 →</span>
+      </button>
+      <button class="mode" onclick="openSchoolList()">
+        <span class="ser">05</span><span class="idx">名校加持</span>
+        <h3>名校真题</h3>
+        <p>只看深圳名校校卷：实验、深中、高级、宝中、百合外国语……</p>
+        <div class="mt"><i id="m5n">0 所</i><i>含区统考</i></div>
+        <span class="go">开始练习 →</span>
+      </button>
+      <button class="mode" onclick="startSeq()">
+        <span class="ser">06</span><span class="idx">系统复习</span>
+        <h3>全库顺序刷题</h3>
+        <p>按第 1 课 → 第 20 课，单元 → 课时 → 考点一路刷到底。</p>
+        <div class="mt"><i id="m6n">0 组</i><i>可中断续做</i></div>
+        <span class="go">开始练习 →</span>
+      </button>
+      <button class="mode" onclick="openMarkPage()">
+        <span class="ser">07</span><span class="idx">反复巩固</span>
+        <h3>待复习本</h3>
+        <p>做题时点「标记待复习」，没掌握的题自动进本子，随时回来重做。</p>
+        <div class="mt"><i id="m7n">0 组</i><i>手动标记</i></div>
+        <span class="go">开始练习 →</span>
+      </button>
+      <button class="mode" onclick="openSearch()">
+        <span class="ser">08</span><span class="idx">直接定位</span>
+        <h3>全库搜题</h3>
+        <p>记得某个词却找不到那道题？搜题干、材料、考点、校名或 QID。</p>
+        <div class="mt"><i>题干 · 材料 · 考点</i><i>支持 QID</i></div>
+        <span class="go">输入关键词 →</span>
       </button>
       <button class="mode" onclick="go('handbook')">
-        <span class="ser">04</span><span class="idx">方法先行</span>
+        <span class="ser">09</span><span class="idx">方法先行</span>
         <h3>满分答题手册</h3>
         <p>读题三步、读材料、读图、材料关系、八大题型模板、得分点精算。</p>
         <div class="mt"><i>10 章</i><i>8 大题型</i></div>
@@ -938,18 +1033,39 @@ footer b{color:var(--ink2)}
     </div>
   </div>
 
-  <!-- 高频考点 -->
+  <!-- 02 名校真题精选 -->
   <div class="sec">
-    <div class="sh"><span class="sn">02</span><h2>材料题高频考点</h2><span class="rt">按考查频次</span></div>
-    <p class="ssub">点考点直达该考点的全部材料题。</p>
-    <div class="g3" id="topPoints"></div>
+    <div class="sh"><span class="sn">02</span><h2>名校真题精选</h2><span class="rt" onclick="openSchoolList()">查看全部 →</span></div>
+    <p class="ssub">深圳各校校卷与区统考，按材料题量排序。</p>
+    <div class="g4" id="schoolGrid"></div>
   </div>
 
-  <!-- 按年份 -->
+  <!-- 03 按单元逐课过关 -->
   <div class="sec">
-    <div class="sh"><span class="sn">03</span><h2>按学年 / 学段</h2><span class="rt" id="yearTotal"></span></div>
-    <div class="filters" id="yearFilter"></div>
+    <div class="sh"><span class="sn">03</span><h2>按单元逐课过关</h2><span class="rt" onclick="go('points')">全部课时 →</span></div>
+    <p class="ssub">点单元展开课时，每个课时下列出该课考点，点考点直接练。</p>
+    <div id="unitList"></div>
   </div>
+
+  <!-- 04 高频考点柱状图 -->
+  <div class="sec">
+    <div class="sh"><span class="sn">04</span><h2>材料题高频考点 TOP 10</h2><span class="rt">按考查组数</span></div>
+    <p class="ssub">出现越多，越是必考。点考点直接进入专项。</p>
+    <div class="ranks" id="rankList"></div>
+  </div>
+
+  <!-- 05 满分手册 -->
+  <div class="sec">
+    <div class="sh"><span class="sn">05</span><h2>满分答题手册</h2><span class="rt" onclick="go('handbook')">完整方法 →</span></div>
+    <p class="ssub">读题三步、读材料、急救指南、读图、材料关系、八大题型模板、得分点精算、抢分技巧。</p>
+    <div class="g2" id="hbPreview"></div>
+  </div>
+
+  <footer>
+    <b>数据来源</b>：用户本地真题集（2020—2027 学年）。含深圳各区统考与名校校卷共 109 套七上卷的非选择题。<br>
+    <b>说明</b>：材料、设问、参考答案与解析均取自原卷解析版，未改写；原卷未附答案的如实标注。<br>
+    <b>使用</b>：练习进度、自评与待复习标记保存在本机浏览器，离线可用；清除浏览器数据会重置。
+  </footer>
 </div>
 
 <!-- ========== 按课时 / 考点 ========== -->
@@ -960,6 +1076,26 @@ footer b{color:var(--ink2)}
     <p class="ssub">全册 20 课按单元分组，展开后可见课时与考点题量。</p>
     <div class="filters" id="unitFilter"></div>
     <div id="pointList"></div>
+  </div>
+</div>
+
+<!-- ========== 名校真题 ========== -->
+<div class="page" id="page-schools">
+  <button class="back" onclick="goBack()">返回上一层</button>
+  <div class="sec" style="margin-top:4px">
+    <div class="sh"><span class="sn">01</span><h2>名校真题</h2><span class="rt" id="schoolTotal"></span></div>
+    <p class="ssub">点校名进入该校全部材料题，按课时先后排列。</p>
+    <div class="g3" id="schoolAll"></div>
+  </div>
+</div>
+
+<!-- ========== 待复习本 ========== -->
+<div class="page" id="page-marks">
+  <button class="back" onclick="goBack()">返回上一层</button>
+  <div class="sec" style="margin-top:4px">
+    <div class="sh"><span class="sn">01</span><h2>待复习本</h2><span class="rt" id="markTotal"></span></div>
+    <p class="ssub">你在做题时标记的题目都在这里，随时回来重做。</p>
+    <div id="markList"></div>
   </div>
 </div>
 
@@ -984,9 +1120,9 @@ footer b{color:var(--ink2)}
 <div class="page" id="page-search">
   <button class="back" onclick="goBack()">返回上一层</button>
   <div class="sec" style="margin-top:4px">
-    <div class="sh"><span class="sn">01</span><h2>搜题</h2><span class="rt">题干 / 材料 / 考点 / 学校</span></div>
+    <div class="sh"><span class="sn">01</span><h2>搜题</h2><span class="rt">题干 / 材料 / 考点 / 学校 / QID</span></div>
     <div class="srchbar">
-      <input id="searchInput" type="search" placeholder="输入关键词，如：商鞅变法、都江堰、甲骨文" onkeydown="if(event.key==='Enter')doSearch()">
+      <input id="searchInput" type="search" placeholder="输入关键词，如：商鞅变法、都江堰、甲骨文，或 QID 如 M0074" onkeydown="if(event.key==='Enter')doSearch()">
       <button class="btn pri sm" onclick="doSearch()">搜索</button>
     </div>
     <div id="searchResult"></div>
