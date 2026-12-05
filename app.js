@@ -339,8 +339,10 @@ function cardHTML(q, opt){
     h+=(warn?'<div class="mansw"><div class="noimg" style="margin:0 0 10px">'+esc(warn)+'</div>':'<div class="mansw">')+
       '<div class="ahd"><span class="lb">参考答案与逐问解析</span>'+
       '<span class="rt">'+((q.subs||[]).length)+' 问</span>'+
-      '<button class="btn gho sm" style="margin-left:auto" id="btnReveal-'+q.id+'" onclick="revealAns('+q.id+')">查看答案</button></div>'+
-      '<div id="ansBox-'+q.id+'" class="masked">'+ansHTML(q)+'</div></div>';
+      '<button class="btn gho sm" style="margin-left:auto" id="btnReveal-'+q.id+'" onclick="revealAns('+q.id+')">查看答案</button>'+
+      '<button class="btn gho sm" id="btnGrade-'+q.id+'" onclick="runGrade('+q.id+')">✎ 批改得分</button></div>'+
+      '<div id="ansBox-'+q.id+'" class="masked">'+ansHTML(q)+'</div>'+
+      '<div id="gradeBox-'+q.id+'" class="gradebox"></div></div>';
   }else{
     h+='<div class="mansw"><div class="ahd"><span class="lb">参考答案与逐问解析</span>'+
       '<span class="rt">点「开始练习」可完整作答</span></div>'+
@@ -740,6 +742,173 @@ function rate(id,v,node){
   var st=loadStore(); st.rate=st.rate||{}; st.rate[id]=v;
   st.done=Object.keys(st.rate).length; saveStore(st); hudUpdate();
 }
+/* ===================== 得分点批改（学生确认制） =====================
+   思路：从参考答案按句/分号抽「得分点」→ 用关键词重合度预判学生是否写到
+   → 学生逐点勾选确认/修正 → 按命中点数 / 总得分点数算百分制得分率。
+   纯前端，不依赖网络，结果存本机。 */
+var STOP=/^(人物|时间|史实|推论|理由|原因|意义|影响|特点|表现|内容|作用|认识|启示|主张|措施|原则|依据|结论|态度|说明|反映|体现|对待|做法|做法：)[:：]?/;
+function normTxt(s){
+  return String(s||'').toLowerCase()
+    .replace(/[（(][^）)]{0,8}[）)]/g,'')
+    .replace(/[，。；、：:,.!！?？\s"'“”‘’《》<>【】\[\]—\-…·]/g,'');
+}
+/* 从一个得分点抽出用于匹配的关键词（人名/术语/数字/核心短语） */
+function pointKeys(t){
+  var s=String(t||'');
+  var keys=[];
+  /* 引号内、书名号内优先 */
+  (s.match(/[“"《]([^”"》]{2,20})[”"》]/g)||[]).forEach(function(x){
+    keys.push(x.replace(/[“"《》”]/g,''));
+  });
+  var body=s.replace(/[“"《][^”"》]*[”"》]/g,'');
+  /* 数字年份+单位 */
+  (body.match(/\d{1,4}(?:年|万年|世纪|月|日|人|次|个|位|项|条)?/g)||[]).forEach(function(x){
+    if(x.length>=2) keys.push(x);
+  });
+  /* 按顿号/逗号/分号/句号/斜杠切分后的短语（2-16字） */
+  body.split(/[、，,；;。\/]+/).forEach(function(x){
+    x=x.replace(STOP,'').replace(/^[的了是在有和为与及对把被从]$/,'').trim();
+    if(x.length>=2 && x.length<=16) keys.push(x);
+    /* 长短语再取 2-6 字的核心片段 */
+    if(x.length>6){
+      for(var i=0;i+4<=x.length;i+=4) keys.push(x.slice(i,i+4));
+    }
+  });
+  return keys.filter(function(k){ return k && k.length>=2; })
+    .filter(function(k,i,a){ return a.indexOf(k)===i; }).slice(0,12);
+}
+/* 参考答案 → 分问的得分点数组 */
+function extractPoints(q){
+  var parts=splitBySub(String(q.ans||'').trim());
+  if(!parts.length) parts=[{no:1,text:String(q.ans||'').trim()}];
+  return parts.filter(function(p){ return p.text; }).map(function(p){
+    var okSeg=function(x){ return x && x.length>=2 && !/^(意对也可|言之有理即可|意思对即可|酌情给分|其他合理答案)$/.test(x.replace(/[（()）。，、；]/g,'')); };
+    var raw=String(p.text).split(/[\n；;]+/).map(function(x){ return x.trim(); }).filter(okSeg);
+    if(raw.length<2){
+      raw=String(p.text).split(/[。]+/).map(function(x){ return x.trim(); }).filter(okSeg);
+    }
+    if(!raw.length) raw=[String(p.text).trim()];
+    return {no:p.no, pts:raw.map(function(t){
+      var label=t.match(STOP)? t.match(STOP)[0] : '';
+      label=String(label).replace(/[:：]$/,'');
+      var body=label? t.slice(label.length).replace(/^[:：]\s*/,'') : t;
+      return {t:body, label:label, keys:pointKeys(body)};
+    })};
+  });
+}
+function guessHit(pt, stu){
+  var s=normTxt(stu);
+  if(!s) return false;
+  var ks=pt.keys.map(normTxt).filter(function(k){ return k.length>=2; });
+  if(!ks.length) return false;
+  var hit=0;
+  ks.forEach(function(k){
+    if(s.indexOf(k)>=0) hit++;
+    /* 4字关键词允许命中其中连续3字，容忍个别措辞差异 */
+    else if(k.length>=4){
+      for(var i=0;i+3<=k.length;i++){ if(s.indexOf(k.slice(i,i+3))>=0){ hit+=0.6; break; } }
+    }
+  });
+  return hit>=1;
+}
+function gradeKey(id){ return 'g_'+id; }
+function loadGrade(id){
+  var st=loadStore(); return (st.grades||{})[gradeKey(id)]||null;
+}
+function saveGrade(id,g){
+  var st=loadStore(); st.grades=st.grades||{}; st.grades[gradeKey(id)]=g;
+  st.done=Object.keys(st.rate||{}).length; saveStore(st); hudUpdate();
+}
+function runGrade(id){
+  withData(function(){
+    var q=ALL.filter(function(r){ return String(r.id)===String(id); })[0]; if(!q) return;
+    var ta=$('ta-'+id), stu=ta?ta.value:'';
+    if(!stu.trim()){ toast('先写下你的答案，再批改'); if(ta)ta.focus(); return; }
+    var groups=extractPoints(q);
+    /* 学生答案按问切分，优先用对应问作答匹配 */
+    var stuParts=splitBySub(stu), stuMap={};
+    stuParts.forEach(function(p){ stuMap[p.no]=p.text; });
+    var allStu=stuParts.length? stuParts.map(function(p){ return p.text; }).join(' ') : stu;
+    var detail=groups.map(function(gp){
+      var mine=stuMap[gp.no]||allStu;
+      return {no:gp.no, pts:gp.pts.map(function(pt){
+        return {t:pt.t, label:pt.label, on:guessHit(pt,mine)};
+      })};
+    });
+    var g=loadGrade(id);
+    /* 如果已有确认记录且答案未变，保留学生勾选 */
+    if(g && g.answer===stu && g.detail){
+      g.detail.forEach(function(gd,i){
+        if(detail[i]) gd.pts.forEach(function(p,j){
+          if(detail[i].pts[j]) p.on=!!gd.pts[j].on;
+        });
+      });
+    }
+    var total=detail.reduce(function(s,x){ return s+x.pts.length; },0);
+    var got=detail.reduce(function(s,x){ return s+x.pts.filter(function(p){ return p.on; }).length; },0);
+    var rec={answer:stu, detail:detail, total:total, got:got,
+      pct: total?Math.round(got/total*100):0, at:Date.now(), confirmed:false};
+    saveGrade(id,rec);
+    renderGrade(id,rec);
+    toast('已预估命中 '+got+' / '+total+' 个得分点，请逐点确认');
+  });
+}
+function gradePct(detail){
+  var t=0,g=0;
+  (detail||[]).forEach(function(x){ t+=x.pts.length; g+=x.pts.filter(function(p){ return p.on; }).length; });
+  return {t:t,g:g,pct:t?Math.round(g/t*100):0};
+}
+function renderGrade(id,rec){
+  var host=$('gradeBox-'+id); if(!host) return;
+  var r=gradePct(rec.detail), col=r.pct>=80?'ok':r.pct>=60?'mid':'bad';
+  var h='<div class="ghd"><b>得分点批改</b>'+
+    '<span class="gpct '+col+'">'+r.pct+'<small>分</small></span>'+
+    '<span class="gsub">命中 '+r.g+' / '+r.t+' 个得分点</span>'+
+    '<button class="gclose" onclick="closeGrade('+id+')">收起</button></div>'+
+    '<div class="gtip">灰色是预估未命中；点得分点可手动勾选/取消，确认后计入成绩。</div>';
+  rec.detail.forEach(function(gd){
+    h+='<div class="ggroup"><span class="gno">第 '+gd.no+' 问</span><div class="gpts">';
+    gd.pts.forEach(function(p,i){
+      h+='<button class="gpt'+(p.on?' on':'')+'" onclick="togglePoint('+id+','+gd.no+','+i+',this)">'+
+         '<i>'+(p.on?'✓':'○')+'</i>'+(p.label?'<em>'+esc(p.label)+'：</em>':'')+esc(p.t)+'</button>';
+    });
+    h+='</div></div>';
+  });
+  h+='<div class="gfoot"><button class="btn pri sm" onclick="confirmGrade('+id+')">'+
+     (rec.confirmed?'已确认 · 点击更新成绩':'确认成绩')+'</button>'+
+     '<span class="gnote">得分率 = 命中得分点 ÷ 总得分点 × 100</span></div>';
+  host.innerHTML=h; host.classList.add('on');
+  setTimeout(function(){ host.scrollIntoView({block:'nearest',behavior:'smooth'}); },80);
+}
+function togglePoint(id,no,i,node){
+  var g=loadGrade(id); if(!g) return;
+  var gd=(g.detail||[]).filter(function(x){ return x.no===no; })[0];
+  if(!gd||!gd.pts[i]) return;
+  gd.pts[i].on=!gd.pts[i].on;
+  node.classList.toggle('on',gd.pts[i].on);
+  node.querySelector('i').textContent=gd.pts[i].on?'✓':'○';
+  var r=gradePct(g.detail);
+  g.got=r.g; g.pct=r.pct; g.confirmed=false;
+  saveGrade(id,g);
+  var el=$('gradeBox-'+id);
+  if(el){
+    var pc=el.querySelector('.gpct');
+    if(pc){ pc.className='gpct '+(r.pct>=80?'ok':r.pct>=60?'mid':'bad'); pc.innerHTML=r.pct+'<small>分</small>'; }
+    var sb=el.querySelector('.gsub'); if(sb) sb.textContent='命中 '+r.g+' / '+r.t+' 个得分点';
+  }
+}
+function confirmGrade(id){
+  var g=loadGrade(id); if(!g) return;
+  g.confirmed=true; g.at=Date.now(); saveGrade(id,g);
+  var st=loadStore(); st.graded=st.graded||{}; st.graded[gradeKey(id)]=g.pct; saveStore(st);
+  var b=$('gradeBox-'+id); if(b) b.classList.remove('pending');
+  toast('成绩已记录：'+g.pct+' 分');
+  var btn=b&&b.querySelector('.gfoot .btn'); if(btn) btn.textContent='已确认 · 点击更新成绩';
+}
+function closeGrade(id){
+  var el=$('gradeBox-'+id); if(el){ el.classList.remove('on'); el.innerHTML=''; }
+}
+
 function toggleMark(){
   var q=QZ.list[QZ.i]; if(!q) return;
   var on=!QZ.marks[q.id];
@@ -771,13 +940,15 @@ function quitQuiz(){
 
 /* ---------- 结算 ---------- */
 function finishQuiz(){
-  var st=loadStore(), rate=st.rate||{}, marks=st.marks||{};
+  var st=loadStore(), rate=st.rate||{}, marks=st.marks||{}, grades=st.grades||{};
   var items=QZ.list.map(function(r){
     var a=QZ.answers[r.id];
+    var gr=grades[gradeKey(r.id)];
     return {
       id:r.id, qid:r.qid, point:r.point||'', lesson:r.lesson||0,
       lessonName:r.lessonName||'', stage:r.stage||'', year:r.year||'',
       rate:(rate[r.id]===0?0:(rate[r.id]===1?1:(rate[r.id]===2?2:null))),
+      score:(gr&&gr.confirmed)?gr.pct:null,
       wrote:!!(a||'').trim(), revealed:!!QZ.revealed[r.id], mark:!!marks[r.id]
     };
   });
@@ -813,6 +984,8 @@ function renderResult(){
   var none=items.length-good-half-bad;
   var marked=items.filter(function(x){ return x.mark; }).length;
   var acc=(good+half)?Math.round(good/(good+half)*100):null;
+  var scored=items.filter(function(x){ return typeof x.score==='number'; });
+  var avgScore=scored.length?Math.round(scored.reduce(function(s,x){ return s+x.score; },0)/scored.length):null;
 
   if($('resTitle')) $('resTitle').textContent=res.mode||'练习结果';
 
@@ -825,6 +998,12 @@ function renderResult(){
       '<div class="st"><div class="n">'+rev+'<small>组</small></div><div class="l">展开过答案</div></div>'+
       '<div class="st"><div class="n">'+(acc==null?'–':acc+'<small>%</small>')+'</div><div class="l">自评合格率</div></div>'+
     '</div>';
+  if(avgScore!=null){
+    h+='<div class="resself scoreline"><span class="rsl">得分点批改</span>'+
+       '<span class="rsc ok">平均 '+avgScore+' 分</span>'+
+       '<span class="rsc">已批改 '+scored.length+' / '+items.length+' 组</span>'+
+       '<span class="rsc non">按命中得分点 ÷ 总得分点计</span></div>';
+  }
 
   h+='<div class="resself">'+
       '<span class="rsl">自评分布</span>'+
@@ -1261,6 +1440,8 @@ window.quitQuiz=quitQuiz; window.hbJump=hbJump; window.exportHandbookPDF=exportH
 window.openSchoolList=openSchoolList; window.openMarkPage=openMarkPage;
 window.openCityList=openCityList; window.startCity=startCity;
 window.copyQid=copyQid; window.hbFromHome=hbFromHome;
+window.runGrade=runGrade; window.togglePoint=togglePoint; window.confirmGrade=confirmGrade;
+window.closeGrade=closeGrade; window.loadGrade=loadGrade;
 window.retrySame=retrySame; window.retryWeak=retryWeak;
 window.randomNext=randomNext; window.startOneById=startOneById; window.pickRandom=pickRandom;
 window.openLightbox=openLightbox; window.closeLightbox=closeLightbox; window.stepLightbox=stepLightbox;

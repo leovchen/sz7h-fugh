@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="m-2026-12-05-r4">
+<meta name="build" content="m-2026-12-05-r5">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f4f1e8">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2213%22%20fill%3D%22%232f5a44%22/%3E%3Cpath%20d%3D%22M32%2018v28%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223.4%22%20stroke-linecap%3D%22round%22%20opacity%3D%22.55%22/%3E%3Cpath%20d%3D%22M14%2017c6-2.6%2012-2.6%2018%200v29c-6-2.6-12-2.6-18%200V17z%22%20fill%3D%22%23fff%22%20opacity%3D%22.96%22/%3E%3Cpath%20d%3D%22M50%2017c-6-2.6-12-2.6-18%200v29c6-2.6%2012-2.6%2018%200V17z%22%20fill%3D%22%23fff%22%20opacity%3D%22.82%22/%3E%3Cpath%20d%3D%22M19%2024h8M19%2030h8M37%2024h8M37%2030h8%22%20stroke%3D%22%232f5a44%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20opacity%3D%22.65%22/%3E%3C/svg%3E">
@@ -1420,6 +1420,44 @@ body,.mcard,.mstem,.mat .mtext,.sub .stx,.qans .qt,.mexp .eb,
   .navs::-webkit-scrollbar{display:none}
 }
 
+/* ===== 得分点批改（学生确认制） ===== */
+.gradebox{display:none;margin-top:14px;padding:14px 16px;border:1px solid var(--line2);
+  border-radius:12px;background:var(--card)}
+.gradebox.on{display:block}
+.gradebox .ghd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding-bottom:10px;border-bottom:1px dashed var(--line)}
+.gradebox .ghd>b{font-size:13.5px;color:var(--ink)}
+.gradebox .gpct{font-size:22px;font-weight:800;color:var(--green);line-height:1}
+.gradebox .gpct.mid{color:#a5761f}
+.gradebox .gpct.bad{color:var(--red)}
+.gradebox .gpct small{font-size:12px;font-weight:500;margin-left:2px}
+.gradebox .gsub{font-size:12px;color:var(--ink3)}
+.gradebox .gclose{margin-left:auto;border:none;background:none;color:var(--ink4);
+  font-size:12px;cursor:pointer;padding:4px 6px}
+.gradebox .gtip{font-size:11.5px;color:var(--ink4);margin:9px 0 4px}
+.gradebox .ggroup{display:flex;gap:9px;align-items:flex-start;margin-top:9px}
+.gradebox .gno{flex:0 0 auto;font-size:11.5px;color:var(--ink3);background:var(--green-soft);
+  color:var(--green);border-radius:6px;padding:3px 7px;margin-top:2px;white-space:nowrap}
+.gradebox .gpts{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+.gradebox .gpt{border:1px solid var(--line2);background:#faf8f2;border-radius:7px;
+  padding:5px 9px;font-size:12px;line-height:1.5;color:var(--ink2);cursor:pointer;
+  text-align:left;transition:.15s}
+.gradebox .gpt:hover{border-color:var(--ink3)}
+.gradebox .gpt i{font-style:normal;color:var(--ink4);margin-right:5px}
+.gradebox .gpt em{font-style:normal;color:var(--ink3)}
+.gradebox .gpt.on{background:var(--green-soft);border-color:var(--green);color:var(--green)}
+.gradebox .gpt.on i{color:var(--green)}
+.gradebox .gfoot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;
+  margin-top:13px;padding-top:11px;border-top:1px dashed var(--line)}
+.gradebox .gnote{font-size:11px;color:var(--ink4)}
+@media(max-width:760px){
+  .gradebox{padding:12px}
+  .gradebox .ggroup{flex-direction:column;gap:4px}
+  .gradebox .gpct{font-size:19px}
+}
+.resself.scoreline{margin-top:-4px}
+.resself .rsc.ok{color:var(--green);font-weight:600}
+
 </style>
 </head>
 <body>
@@ -1510,7 +1548,7 @@ body,.mcard,.mstem,.mat .mtext,.sub .stx,.qans .qt,.mexp .eb,
       <button class="mode" onclick="openCityList()">
         <span class="ser">06</span><span class="idx">横向参照</span>
         <h3>外地真题</h3>
-        <p>东莞、广州、汕头、茂名等 11 个地市的七上卷，对照深圳卷的问法差异。</p>
+        <p>东莞、广州、汕头、茂名、惠州等 12 个地市的七上卷，对照深圳卷的问法差异。</p>
         <div class="mt"><i id="m8n">0 市</i><i id="m8q">0 组</i></div>
         <span class="go">开始练习 →</span>
       </button>
@@ -1567,7 +1605,7 @@ body,.mcard,.mstem,.mat .mtext,.sub .stx,.qans .qt,.mexp .eb,
   </div>
 
   <footer>
-    <b>数据来源</b>：用户本地真题集（2020—2027 学年）。含深圳各区统考与名校校卷的七上卷非选择题共 107 套；另收广东省内 11 个地市对照卷，合计 248 组材料题、899 个小问。<br>
+    <b>数据来源</b>：用户本地真题集（2020—2027 学年）。含深圳各区统考与名校校卷的七上卷非选择题共 107 套；另收广东省内 12 个地市对照卷，合计 248 组材料题、899 个小问。<br>
     <b>说明</b>：材料、设问、参考答案与解析均取自原卷解析版，未改写；原卷未附答案的如实标注。<br>
     <b>使用</b>：练习进度、自评与待复习标记保存在本机浏览器，离线可用；清除浏览器数据会重置。
   </footer>
