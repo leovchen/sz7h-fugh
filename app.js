@@ -76,12 +76,14 @@ function ensureData(opt){
   if(_dataP) return _dataP;
   if(!opt.silent) loading(true,'正在载入题库…');
   var files=dataFiles();
-  _dataP=files.reduce(function(pr,f,idx){
-    return pr.then(function(){
-      if(files.length>1) loading(true,'正在载入题库 '+(idx+1)+'/'+files.length+'…');
-      return loadScript(f);
+  /* 分片并行加载：串行 3 片要 4s+，并行只要最慢一片的时间 */
+  var done=0;
+  _dataP=Promise.all(files.map(function(f){
+    return loadScript(f).then(function(){
+      done++;
+      if(files.length>1 && done<files.length) loading(true,'正在载入题库 '+done+'/'+files.length+'…');
     });
-  },Promise.resolve()).then(function(){
+  })).then(function(){
     ALL=[];
     for(var i=0;i<16;i++){
       var arr=window['MD_'+i];
