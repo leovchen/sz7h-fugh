@@ -270,6 +270,11 @@ function cardHTML(q, opt){
 
   if(q.stem) h+='<div class="mstem">'+paragraphs(q.stem)+'</div>';
 
+  var srcLabel=esc((q.paper||'本题')+' 第'+(q.num||'')+'题');
+  function tblHTML(t){
+    return String(t||'').replace(/<img(?![^>]*\balt\s*=)/gi,'<img alt="表格配图 · '+srcLabel+'"');
+  }
+
   var renderedTbl={}, renderedTblKeys=[];
   (q.mats||[]).forEach(function(m,i){
     var hasText=!!(m.text||'').trim();
@@ -280,13 +285,13 @@ function cardHTML(q, opt){
     if(hasText) h+='<div class="mtext">'+splitSrc(m.text)+'</div>';
     if(hasImg){
       h+='<div class="mimgs">'+m.imgs.map(function(u){
-        return '<img src="'+u+'" alt="材料'+(i+1)+'配图" loading="lazy" data-zoom="1">';
+        return '<img src="'+u+'" alt="材料'+(i+1)+'配图 · '+srcLabel+'" loading="lazy" data-zoom="1">';
       }).join('')+'</div>';
     }
     if(hasTbl){
       (m.tables||[]).forEach(function(ti){
         var t=(q.tables||[])[ti];
-        if(t){ h+='<div class="tblwrap">'+t+'</div>'; renderedTbl[ti]=1; renderedTblKeys.push(ti); }
+        if(t){ h+='<div class="tblwrap">'+tblHTML(t)+'</div>'; renderedTbl[ti]=1; renderedTblKeys.push(ti); }
       });
     }
     h+='</div>';
@@ -294,7 +299,7 @@ function cardHTML(q, opt){
 
   (q.tables||[]).forEach(function(t,i){
     if(renderedTbl[i]) return;
-    h+='<div class="tblwrap">'+t+'</div>';
+    h+='<div class="tblwrap">'+tblHTML(t)+'</div>';
     renderedTblKeys.push(i);
   });
 
@@ -310,7 +315,7 @@ function cardHTML(q, opt){
   var rest=(q.imgs||[]).filter(function(u){ return !used[u] && !used[u.replace(/^images\//,'')]; });
   if(rest.length){
     h+='<div class="qimgs">'+rest.map(function(u){
-      return '<img src="'+u+'" alt="题目配图" loading="lazy" data-zoom="1">';
+      return '<img src="'+u+'" alt="题目配图 · '+srcLabel+'" loading="lazy" data-zoom="1">';
     }).join('')+'</div>';
   }
 
@@ -351,19 +356,22 @@ function cardHTML(q, opt){
 
 /* 相似题标注：显眼位置 + 可跳转 */
 function similarHTML(q){
-  var list=q.similar||[];
   var dup=q.dupOf;
+  /* dupOf 已经在醒目的“本题与…”行展示过，相似列表不再重复同一题；也不展示自己 */
+  var list=(q.similar||[]).filter(function(s){
+    return String(s.qid)!==String(q.qid) && !(dup && String(s.qid)===String(dup.qid));
+  });
   if(!list.length && !dup) return '';
   var h='<div class="simbox">';
   h+='<div class="simhd"><span class="simtag">相似题</span>'+
      '<span class="simtip">同一份卷子或被多校选用的题目，可对比设问差异</span>'+
      ((q.similarTotal&&q.similarTotal>1)
-        ? '<span class="simcnt">共 '+q.similarTotal+' 组同源</span>' : '')+
+        ? '<span class="simcnt">含本题共 '+q.similarTotal+' 组同源</span>' : '')+
      '</div>';
   if(dup && dup.qid){
     h+='<div class="simrow dup">'+
        '<span class="simlb">本题与</span>'+
-       '<button class="simgo" onclick="startOneById('+dup.id+')">'+
+       '<button class="simgo" onclick="startOneById('+dup.id+','+q.id+')">'+
          esc(shortPaper(dup.paper))+' 第'+dup.num+'题 <span class="simqid">'+esc(dup.qid)+'</span>'+
        '</button>'+
        '<span class="simlb2">内容更全，点此对比</span></div>';
@@ -372,7 +380,7 @@ function similarHTML(q){
     h+='<div class="simlist">';
     list.forEach(function(s){
       var pct=Math.round((s.score||0)*100);
-      h+='<button class="simitem" onclick="startOneById('+s.id+')">'+
+      h+='<button class="simitem" onclick="startOneById('+s.id+','+q.id+')">'+
          '<span class="simpp">'+esc(shortPaper(s.paper))+'</span>'+
          '<span class="simnn">第'+s.num+'题</span>'+
          '<span class="simqid">'+esc(s.qid)+'</span>'+
@@ -396,11 +404,40 @@ function shortPaper(p){
           .replace(/\s{2,}/g,' ')
           .trim();
 }
-function startOneById(id){
+/* 相似题对比：记录来源，支持逐级返回原题 */
+var SIMSTACK=[];
+function startOneById(id,fromId){
   withData(function(){
     var q=ALL.filter(function(r){ return String(r.id)===String(id); })[0];
     if(!q){ toast('没找到这道题'); return; }
+    if(fromId!=null){
+      var from=ALL.filter(function(r){ return String(r.id)===String(fromId); })[0];
+      if(from && (!SIMSTACK.length || String(SIMSTACK[SIMSTACK.length-1].id)!==String(from.id))){
+        SIMSTACK.push({id:from.id,qid:from.qid,paper:from.paper,num:from.num,
+          answers:Object.assign({},QZ.answers), revealed:Object.keys(QZ.revealed||{}),
+          i:QZ.i, mode:QZ.mode, kind:QZ.kind});
+      }
+    }else if(!QZ.origin){ SIMSTACK=[]; }
     startQuiz([q],'相似题对比');
+    QZ.origin=SIMSTACK[SIMSTACK.length-1]||null;
+    renderQ();
+  });
+}
+function backToOrigin(){
+  var o=QZ.origin;
+  if(!o){ toast('没有可返回的原题'); return; }
+  withData(function(){
+    var q=ALL.filter(function(r){ return String(r.id)===String(o.id); })[0];
+    var st=SIMSTACK.pop();
+    var prev=SIMSTACK[SIMSTACK.length-1]||null;
+    if(!q){ toast('原题已不在题库'); QZ.origin=prev; renderQ(); return; }
+    startQuiz([q],(st&&st.mode)||'相似题对比',st&&st.kind);
+    if(st){
+      QZ.answers=st.answers||{}; QZ.revealed={};
+      (st.revealed||[]).forEach(function(id){ QZ.revealed[id]=1; });
+    }
+    QZ.origin=prev;
+    persistSess(); renderQ();
   });
 }
 
@@ -500,7 +537,7 @@ var QZ={list:[],i:0,mode:'',answers:{},revealed:{},marks:{},kind:''};
 function persistSess(){
   if(!QZ.list.length){ return; }
   var s={mode:QZ.mode, kind:QZ.kind, ids:QZ.list.map(function(r){ return r.id; }), i:QZ.i,
-         answers:QZ.answers, revealed:Object.keys(QZ.revealed), at:Date.now()};
+         answers:QZ.answers, revealed:Object.keys(QZ.revealed), origin:QZ.origin||null, at:Date.now()};
   try{ localStorage.setItem(LSS,JSON.stringify(s)); }catch(e){}
 }
 var _pT=null;
@@ -516,7 +553,7 @@ function clearSess(){ try{ localStorage.removeItem(LSS); }catch(e){} }
 function startQuiz(list,mode,kind){
   if(!list||!list.length){ toast('该范围暂时没有题目'); return; }
   QZ.list=list; QZ.i=0; QZ.mode=mode||''; QZ.kind=kind||'';
-  QZ.answers={}; QZ.revealed={};
+  QZ.answers={}; QZ.revealed={}; QZ.origin=null;
   QZ.marks=loadStore().marks||{};
   persistSess();
   go('quiz');
@@ -626,6 +663,10 @@ function enterQuiz(){
     QZ.answers=s.answers||{};
     QZ.revealed={};
     (s.revealed||[]).forEach(function(id){ QZ.revealed[id]=1; });
+    QZ.origin=s.origin||null;
+    if(QZ.origin && QZ.list.length===1){
+      SIMSTACK=[{id:QZ.origin.id,qid:QZ.origin.qid,paper:QZ.origin.paper,num:QZ.origin.num}];
+    }
     QZ.marks=loadStore().marks||{};
     renderQ();
     toast('已恢复上次进度：第 '+(QZ.i+1)+' 题');
@@ -640,6 +681,11 @@ function renderQ(){
   if($('qzMode')) $('qzMode').textContent=QZ.mode;
   if($('btnPrev'))$('btnPrev').disabled=QZ.i<=0;
   if($('btnNext'))$('btnNext').textContent=(QZ.i>=QZ.list.length-1)?'完成并看结果':'下一题 →';
+  var sb=$('btnSimBack');
+  if(sb){
+    sb.style.display=QZ.origin?'inline-flex':'none';
+    if(QZ.origin) sb.textContent='返回原题 '+(QZ.origin.qid||'');
+  }
   syncMarkBtn();
 
   $('qzContent').innerHTML=cardHTML(q,{});
@@ -719,6 +765,7 @@ function quitQuiz(){
     if(answered && !confirm('还没做完，退出后可以从首页继续上次的进度。\n确定退出？')) return;
   }
   persistSess();
+  if(CUR==='quiz'){ SIMSTACK=[]; QZ.origin=null; }
   go('home');
 }
 
@@ -1217,5 +1264,7 @@ window.copyQid=copyQid; window.hbFromHome=hbFromHome;
 window.retrySame=retrySame; window.retryWeak=retryWeak;
 window.randomNext=randomNext; window.startOneById=startOneById; window.pickRandom=pickRandom;
 window.openLightbox=openLightbox; window.closeLightbox=closeLightbox; window.stepLightbox=stepLightbox;
+window.similarHTML=similarHTML; window.ansHTML=ansHTML; window.cardHTML=cardHTML;
+window.renderQ=renderQ; window.backToOrigin=backToOrigin; window.getQZ=function(){ return QZ; };
 
 })();
