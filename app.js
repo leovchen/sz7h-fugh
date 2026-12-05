@@ -28,12 +28,28 @@ var LS='sz7h_mat', LSS='sz7h_mat_sess', LSR='sz7h_mat_res';
 /* ===================== 2 数据懒加载 ===================== */
 var DATA_READY=false, _dataP=null;
 
-function loadScript(src){
+function loadScript(src,tries){
+  tries=tries||0;
   return new Promise(function(res,rej){
     var s=document.createElement('script');
-    s.src=src;
-    s.onload=function(){ res(); };
-    s.onerror=function(){ rej(new Error(src)); };
+    var done=false;
+    var tm=setTimeout(function(){                 /* 单片超时 25s 视为失败 */
+      if(done) return;
+      done=true;
+      s.remove();
+      rejects();
+    },25000);
+    function rejects(){
+      clearTimeout(tm);
+      if(tries<2){                                /* 重试一次 */
+        loadScript(src,tries+1).then(res,rej);
+        return;
+      }
+      rej(new Error(src));
+    }
+    s.src=src+(tries?'?r='+tries:'');
+    s.onload=function(){ if(done) return; done=true; clearTimeout(tm); res(); };
+    s.onerror=function(){ if(done) return; done=true; rejects(); };
     document.head.appendChild(s);
   });
 }
@@ -59,8 +75,12 @@ function ensureData(opt){
   if(DATA_READY && ALL.length) return Promise.resolve(ALL);
   if(_dataP) return _dataP;
   if(!opt.silent) loading(true,'正在载入题库…');
-  _dataP=dataFiles().reduce(function(pr,f){
-    return pr.then(function(){ return loadScript(f); });
+  var files=dataFiles();
+  _dataP=files.reduce(function(pr,f,idx){
+    return pr.then(function(){
+      if(files.length>1) loading(true,'正在载入题库 '+(idx+1)+'/'+files.length+'…');
+      return loadScript(f);
+    });
   },Promise.resolve()).then(function(){
     ALL=[];
     for(var i=0;i<16;i++){
