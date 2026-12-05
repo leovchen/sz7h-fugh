@@ -1368,6 +1368,19 @@ body,.mcard,.mstem,.mat .mtext,.sub .stx,.qans .qt,.mexp .eb,
 .passage-table td:empty::before{content:"—";color:#cfc7b4}
 .passage-table td{min-width:34px}
 
+/* 材料块内的任务/探究标题：单独成行、加色条，和材料正文拉开层级 */
+.mat .mtext p:first-child{position:relative}
+.mat .mtext p:only-child,
+.mat .mtext p:first-child:has(+ p){}
+/* 用属性选择器给"【…】"开头的段落加样式（JS 里已包成 <p>） */
+.mat .mtext p[data-tag="1"],
+.mat .mtext p.tagline{
+  font-weight:700;color:var(--green);font-size:14.5px;
+  border-left:3px solid var(--green);padding-left:9px;
+  margin:0 0 8px;background:var(--green-soft);border-radius:0 6px 6px 0;
+  padding-top:4px;padding-bottom:4px;
+}
+
 </style>
 </head>
 <body>

@@ -422,6 +422,9 @@ function splitSrc(t){
     x=x.trim(); if(!x) return '';
     if(/^[—–\-]{1,2}\s*(摘编自|据|引自|摘自|整理自|选自)/.test(x)||/^——/.test(x))
       return '<span class="msrc">'+esc(x)+'</span>';
+    /* 任务/探究/环节标题：单独成行并高亮 */
+    if(/^【[^】]{2,26}】/.test(x))
+      return '<p class="tagline">'+esc(x)+'</p>';
     return '<p>'+esc(x)+'</p>';
   }).join('');
 }
