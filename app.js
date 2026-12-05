@@ -1178,8 +1178,17 @@ window.addEventListener('DOMContentLoaded',function(){
   paint(r);
 
   /* 预取题库：空闲时后台加载，不影响首屏 */
-  var idle=window.requestIdleCallback||function(fn){ return setTimeout(fn,1200); };
-  idle(function(){ if(r!=='quiz') ensureData().catch(function(){}); });
+  /* 首屏不预取 1.7MB 题库：只有真要练习/搜索/看课本时才拉。
+     这样首屏请求量从 ~1.8MB 降到 ~90KB，弱网下首屏更快。
+     若用户停留超过 6 秒仍无操作，再在空闲时后台预取，点练习时就是秒开。 */
+  if(r==='quiz'){ ensureData().catch(function(){}); }
+  else{
+    setTimeout(function(){
+      if(DATA_READY||_dataP) return;
+      var idle=window.requestIdleCallback||function(fn){ return setTimeout(fn,900); };
+      idle(function(){ ensureData({silent:true}).catch(function(){}); });
+    },6000);
+  }
 });
 window.addEventListener('popstate',function(e){
   var n=(e.state&&e.state.r)||routeFromHash();
