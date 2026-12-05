@@ -1,4 +1,4 @@
-const BUILD = 'm-2026-12-05-r3';
+const BUILD = 'm-2026-12-05-r4';
 /* 只预缓存"应用外壳"（约 140KB）。题库分片 1.6MB 不预下载，改为用到时再缓存，
    避免首次访问就抢首屏带宽 */
 const CORE = [
@@ -25,10 +25,21 @@ self.addEventListener('fetch', e=>{
     e.respondWith(fetch(req).catch(()=>caches.match('index.html')));
     return;
   }
+  /* 脚本/页面：网络优先，后台回填缓存。避免旧 app.js 被缓存后永不更新，
+     导致「点相似题跳转报没找到」这类新旧版本不一致的问题。
+     图片等静态资源仍走缓存优先，节省带宽。 */
+  const isCode = u.pathname.endsWith('.js') || u.pathname.endsWith('.html');
+  if(isCode){
+    e.respondWith(fetch(req).then(r=>{
+      if(r.ok){ const cp=r.clone(); caches.open(BUILD).then(c=>c.put(req,cp)); }
+      return r;
+    }).catch(()=>caches.match(req).then(hit=>hit||caches.match('index.html'))));
+    return;
+  }
   e.respondWith(caches.match(req).then(hit=>{
     if(hit) return hit;
     return fetch(req).then(r=>{
-      if(r.ok && (u.pathname.endsWith('.js')||u.pathname.endsWith('.webp')
+      if(r.ok && (u.pathname.endsWith('.webp')
         ||u.pathname.endsWith('.jpg')||u.pathname.endsWith('.png'))){
         const cp=r.clone(); caches.open(BUILD).then(c=>c.put(req,cp));
       }

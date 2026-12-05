@@ -366,7 +366,7 @@ function similarHTML(q){
   h+='<div class="simhd"><span class="simtag">相似题</span>'+
      '<span class="simtip">同一份卷子或被多校选用的题目，可对比设问差异</span>'+
      ((q.similarTotal&&q.similarTotal>1)
-        ? '<span class="simcnt">含本题共 '+q.similarTotal+' 组同源</span>' : '')+
+        ? '<span class="simcnt">同组另有 '+(q.similarTotal-1)+' 题</span>' : '')+
      '</div>';
   if(dup && dup.qid){
     h+='<div class="simrow dup">'+
