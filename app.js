@@ -67,10 +67,15 @@ function loading(on,msg){
 /* 索引：所有页面渲染只需要它，21KB 基本瞬间到位 */
 function ensureIndex(){
   if(INDEX_READY) return Promise.resolve(INDEX);
+  if(window.MINDEX && window.MINDEX.length){      /* 页面 defer 引入，通常已就绪 */
+    INDEX=window.MINDEX; INDEX_READY=true; enrichIndex();
+    return Promise.resolve(INDEX);
+  }
   if(_indexP) return _indexP;
   _indexP=loadScript('data/mindex.js').then(function(){
     INDEX=window.MINDEX||[];
     INDEX_READY=true;
+    enrichIndex();
     return INDEX;
   }).catch(function(e){ _indexP=null; throw e; });
   return _indexP;
@@ -78,6 +83,30 @@ function ensureIndex(){
 
 /* 全部数据是否已在内存（详情片全拉过） */
 function dataReady(){ return ALL_READY; }
+
+/* 索引里只存必要字段，单元/课时名与考点从课时数据（ML/MG）派生，避免索引重复存一份 */
+function l2u(){ return (ML.l2u||{}); }
+function enrichIndex(){
+  var ln=ML.lessonNames||{}, un=ML.unitNames||{}, lmap=ML.l2u||{};
+  function fill(r){
+    if(r.__en) return r;
+    var L=(r.lessons&&r.lessons[0])||r.lesson||0;
+    if(L){
+      r.lesson=L;
+      r.lessonName=r.lessonName||ln[L]||'';
+      var U=lmap[L];
+      if(U!=null){
+        r.unit=(r.unit!=null?r.unit:U);
+        r.unitName=r.unitName||un[U]||'';
+      }
+    }
+    if(r.point && !r.points) r.points=[r.point];
+    r.__en=1;
+    return r;
+  }
+  (INDEX||[]).forEach(fill);
+  return INDEX;
+}
 
 /* 拉取指定 id 所在的分片；chunkSize 来自 meta，缺省 20 */
 function ensureIds(ids){
@@ -124,29 +153,62 @@ function mergeChunks(){
   if(allLoaded){ ALL_READY=true; DATA_READY=true; hudUpdate(); }
   return ALL;
 }
+/* 只为这一组题所需的分片做后台预取：比整库预取省得多 */
+var _prefetchIds={};
+function prefetchIds(ids){
+  var cs=META.chunkSize||12, files=dataFiles();
+  if(!files.length) return;
+  var todo=[];
+  (ids||[]).forEach(function(id){
+    var ci=Math.floor((Number(id)-1)/cs);
+    if(ci>=0 && !LOADED[ci] && !_prefetchIds[ci] && ci<files.length){ _prefetchIds[ci]=1; todo.push(ci); }
+  });
+  if(!todo.length) return;
+  var idle=window.requestIdleCallback||function(fn){ setTimeout(fn,600); };
+  var next=0, running=0, MAX=3;
+  function pump(){
+    while(running<MAX && next<todo.length){
+      var ci=todo[next++]; running++;
+      (function(idx){
+        loadScript('data/mc'+idx+'.js').then(function(){
+          if(window['MC_'+idx]) LOADED[idx]=1;
+        }).catch(function(){ delete _prefetchIds[idx]; }).then(function(){
+          running--; pump();
+        });
+      })(ci);
+    }
+  }
+  idle(pump);
+}
+
 /* 后台预取剩余分片：不显示遮罩、不阻塞，静默完成 */
 var _prefetchStart=false;
 function prefetchRest(){
   if(_prefetchStart) return; _prefetchStart=true;
   var files=dataFiles(); if(!files.length) return;
   var idle=window.requestIdleCallback||function(fn){ setTimeout(fn,1200); };
-  var i=0;
-  function step(){
-    if(i>=files.length){
-      mergeChunks();                       /* 全部片到位后统一并入 ALL */
-      ALL_READY=DATA_READY=true; hudUpdate();
-      return;
+  var next=0, running=0, MAX=4, finished=0;
+  function pump(){
+    while(running<MAX && next<files.length){
+      var ci=next++;
+      if(LOADED[ci]){ finished++; continue; }
+      running++;
+      (function(idx){
+        loadScript('data/mc'+idx+'.js').then(function(){
+          if(window['MC_'+idx]) LOADED[idx]=1;
+        }).catch(function(){}).then(function(){
+          running--; finished++;
+          if(finished>=files.length){
+            mergeChunks(); ALL_READY=DATA_READY=true; hudUpdate();
+          }else pump();
+        });
+      })(ci);
     }
-    var ci=i++;
-    if(LOADED[ci]){ idle(step); return; }
-    loadScript('data/mc'+ci+'.js').then(function(){
-      if(window['MC_'+ci]) LOADED[ci]=1;
-    }).catch(function(){}).then(function(){
-      /* 预取失败不提示，下次真正需要时再拉 */
-      idle(step);
-    });
+    if(!running && next>=files.length && finished>=files.length){
+      mergeChunks(); ALL_READY=DATA_READY=true; hudUpdate();
+    }
   }
-  idle(step);
+  idle(pump);
 }
 
 /* ensureData：需要全量内容时用（搜索、相似题跳转兜底等） */
@@ -683,12 +745,14 @@ function startQuiz(list,mode,kind,opt){
   persistSess();
   go('quiz');
   if(opt&&opt.defer){
-    /* 只等当前这道题所在分片，其余后台续载，点「开始」不再干等整库 */
-    loading(true,'正在载入题目…');
-    ensureIds([list[0].id]).then(function(){
+    /* 只等当前这道题所在分片，其余后台续载 */
+    var firstCi=Math.floor((Number(list[0].id)-1)/(META.chunkSize||12));
+    if(!opt.preloading) loading(true,'正在载入题目…');
+    Promise.all([loadChunk(firstCi).catch(function(){}),loadChunk(0).catch(function(){})])
+      .then(function(){ return ensureIds([list[0].id]); }).then(function(){
       loading(false);
       renderQ();
-      prefetchRest();
+      prefetchIds(list.map(function(r){ return r.id; }));
     }).catch(function(){ loading(false); renderQ(); });
   }else{
     renderQ();
@@ -699,12 +763,25 @@ function startQuiz(list,mode,kind,opt){
    1) 先用索引筛选出题目清单（21KB，秒出）
    2) 只拉这批题所在的详情分片（首批 5 题先可做）
    3) 剩余分片后台静默续载 */
-function startQuizWith(fn,mode,kind){
-  ensureIndex().then(function(){
-    var d=fn(INDEX.length?INDEX:ALL);
+/* 有些入口（考点全集/高频）需要完整 points，索引不够时退回全量 */
+function startQuizFull(fn,mode,kind){
+  loading(true,'正在载入题目…');
+  Promise.all([ensureIndex(),ensureData({silent:true})]).then(function(){
+    loading(false);
+    var d=fn(ALL);
     if(!d||!d.length){ toast('该范围暂时没有题目'); return; }
-    startQuiz(d,mode,kind,{defer:true});
-  }).catch(function(){ toast('题库索引载入失败，请刷新'); });
+    startQuiz(d,mode,kind,{defer:true,preloading:true});
+  }).catch(function(){ loading(false); toast('题库载入失败，请刷新'); });
+}
+function startQuizWith(fn,mode,kind){
+  /* 索引与首片并行下载：两个请求同时在途，只等最慢那个 */
+  var warm=(!INDEX_READY && !LOADED[0]) ? loadChunk(0).catch(function(){}) : Promise.resolve();
+  loading(true,'正在载入题目…');
+  Promise.all([ensureIndex(),warm]).then(function(res){
+    var d=fn(res[0]||INDEX);
+    if(!d||!d.length){ loading(false); toast('该范围暂时没有题目'); return; }
+    startQuiz(d,mode,kind,{defer:true,preloading:true});
+  }).catch(function(){ loading(false); toast('题库索引载入失败，请刷新'); });
 }
 function startSeq(){
   startQuizWith(function(d){
@@ -715,11 +792,36 @@ function startSeq(){
   },'全库顺序');
 }
 function startRandom(){
+  /* 随机练习：只等第 0 片（约 12 题），先用这批开局，剩余边走边载 */
+  if(!LOADED[0]) loadChunk(0).catch(function(){});
   startQuizWith(function(d){
-    return pickRandom(d,30);
+    var ready=readyPool(d);
+    var list=pickRandom(ready,30);
+    if(list.length<30){
+      var have={}; list.forEach(function(r){ have[r.id]=1; });
+      var rest=pickRandom(d.filter(function(r){ return !have[r.id]; }),30-list.length);
+      list=list.concat(rest);
+    }
+    /* 已加载分片（含第 0 片）里的题排在前面：首题必定秒开，后面的边走边载 */
+    var cs=META.chunkSize||12;
+    var loaded={}; ALL.forEach(function(r){ loaded[r.id]=1; });
+    list.sort(function(a,b){
+      var la=(loaded[a.id]||Math.floor((a.id-1)/cs)===0)?0:1;
+      var lb=(loaded[b.id]||Math.floor((b.id-1)/cs)===0)?0:1;
+      return la-lb;
+    });
+    return list;
   },'随机练习','random');
 }
 /* 从全库随机抽 n 组（排除 exclude 里的 id） */
+/* 优先从已加载分片抽题：首屏只需等一片就能开局，剩余后台补 */
+function readyPool(d){
+  if(!ALL_READY && ALL.length){
+    var m={}; ALL.forEach(function(r){ m[r.id]=1; });
+    return (d||INDEX).filter(function(r){ return m[r.id]; });
+  }
+  return d||INDEX;
+}
 function pickRandom(d,n,exclude){
   var pool=(d||ALL).filter(function(r){ return !exclude||!exclude[r.id]; });
   if(pool.length<=n) return pool.slice();
@@ -745,8 +847,8 @@ function readResultCount(){
   return n;
 }
 function startPoint(p){
-  startQuizWith(function(d){
-    return d.filter(function(r){ return (r.points||[]).indexOf(p)>=0||r.point===p; });
+  startQuizFull(function(d){
+    return d.filter(function(r){ return r.point===p||(r.points||[]).indexOf(p)>=0; });
   },'考点：'+p);
 }
 function startLesson(k){
@@ -771,9 +873,9 @@ function startCity(c){
 }
 function startHot(){
   var hot=(MG.ranks||[]).map(function(x){ return x.name; });
-  startQuizWith(function(d){
+  startQuizFull(function(d){
     return d.filter(function(r){
-      return (r.points||[]).some(function(p){ return hot.indexOf(p)>=0; });
+      return hot.indexOf(r.point)>=0 || (r.points||[]).some(function(p){ return hot.indexOf(p)>=0; });
     }).sort(function(a,b){ return (a.lesson||99)-(b.lesson||99); });
   },'高频冲刺 TOP10');
 }
@@ -831,7 +933,7 @@ function renderQ(){
       ensureIds([curId]).then(function(){
         loading(false);
         var full=ALL.filter(function(r){ return r.id===curId; })[0];
-        if(full){ QZ.list[QZ.i]=full; renderQ(); prefetchRest(); }
+        if(full){ QZ.list[QZ.i]=full; renderQ(); prefetchIds(QZ.list.map(function(r){ return r.id; })); }
         else{ toast('题目载入失败，请重试'); }
       }).catch(function(){ loading(false); toast('题目载入失败，请重试'); });
       return;
@@ -986,9 +1088,25 @@ function saveGrade(id,g){
   var st=loadStore(); st.grades=st.grades||{}; st.grades[gradeKey(id)]=g;
   st.done=Object.keys(st.rate||{}).length; saveStore(st); hudUpdate();
 }
+function pickFull(id){
+  /* 优先用当前练习里已加载的完整题，避免为批改去拉整库 */
+  var q=(QZ.list||[]).filter(function(r){ return String(r.id)===String(id) && r.mats!==undefined; })[0];
+  if(q) return q;
+  q=ALL.filter(function(r){ return String(r.id)===String(id); })[0];
+  if(q && q.mats!==undefined) return q;
+  return null;
+}
 function runGrade(id){
-  withFull(function(){
-    var q=ALL.filter(function(r){ return String(r.id)===String(id); })[0]; if(!q) return;
+  var ready=pickFull(id);
+  if(ready){ doGrade(id,ready); return; }
+  ensureIds([id]).then(function(){
+    var q=ALL.filter(function(r){ return String(r.id)===String(id); })[0];
+    if(!q){ toast('题目未载入，请稍后重试'); return; }
+    doGrade(id,q);
+  }).catch(function(){ toast('题目载入失败，请重试'); });
+}
+function doGrade(id,q){
+  if(!q){ toast('题目未载入，请重试'); return; }
     var ta=$('ta-'+id), stu=ta?ta.value:'';
     if(!stu.trim()){ toast('先写下你的答案，再批改'); if(ta)ta.focus(); return; }
     var groups=extractPoints(q);
@@ -1017,8 +1135,7 @@ function runGrade(id){
       pct: total?Math.round(got/total*100):0, at:Date.now(), confirmed:false};
     saveGrade(id,rec);
     renderGrade(id,rec);
-    toast('已预估命中 '+got+' / '+total+' 个得分点，请逐点确认');
-  });
+  toast('已预估命中 '+got+' / '+total+' 个得分点，请逐点确认');
 }
 function gradePct(detail){
   var t=0,g=0;
@@ -1574,16 +1691,24 @@ function closeLightbox(){
 window.addEventListener('DOMContentLoaded',function(){
   bindLightbox();
   hudUpdate();
+  /* 索引若已随页面并行到位，直接用；否则用到时再拉 */
+  if(window.MINDEX && window.MINDEX.length){ INDEX=window.MINDEX; INDEX_READY=true; enrichIndex(); }
 
   var r=routeFromHash();
   try{ history.replaceState({r:r},'','#/'+r); }catch(e){}
   paint(r);
 
-  /* 首屏只加载 21KB 索引；详情分片等到真正需要时再拉，空闲时静默预取 */
-  ensureIndex().then(function(){
-    if(r==='quiz'){ ensureData().catch(function(){}); }
-    else setTimeout(prefetchRest,1500);
-  }).catch(function(){ toast('题库索引载入失败，请刷新'); });
+  /* 首屏只等 app.js + 11KB 聚合数据，立即出页面；
+     索引（约 16KB gz）在空闲时后台预取，点列表/练习时通常已在内存 */
+  if(r==='quiz'){ ensureIndex().then(function(){ ensureData().catch(function(){}); }).catch(function(){}); }
+  else{
+    setTimeout(function(){
+      ensureIndex().then(function(){
+        /* 用户已打开列表页却没数据时，补一次渲染 */
+        if(['points','lessons','schools','cities','marks','search'].indexOf(CUR)>=0) enter(CUR);
+      }).catch(function(){});
+    },600);
+  }
 });
 window.addEventListener('popstate',function(e){
   var n=(e.state&&e.state.r)||routeFromHash();
