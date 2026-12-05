@@ -910,8 +910,8 @@ function renderSchools(){
   }
   if($('schoolTotal')) $('schoolTotal').textContent=sch.length+' 所 · '+dist.length+' 个区统考 · '+MG.groups+' 组';
   var h='';
-  if(sch.length)  h+='<div class="sh" style="margin:6px 0 10px"><h2 style="font-size:16px">学校卷</h2><span class="rt">'+sch.length+' 所</span></div><div class="modes">'+mk(sch)+'</div>';
-  if(dist.length) h+='<div class="sh" style="margin:24px 0 10px"><h2 style="font-size:16px">区统考 / 市级模拟卷</h2><span class="rt">'+dist.length+' 个</span></div><div class="modes">'+mk(dist)+'</div>';
+  if(sch.length)  h+='<div class="sh" style="margin:6px 0 12px"><h2 style="font-size:16px">学校卷</h2><span class="rt">'+sch.length+' 所</span></div><div class="g3">'+mk(sch)+'</div>';
+  if(dist.length) h+='<div class="sh" style="margin:26px 0 12px"><h2 style="font-size:16px">区统考 / 市级模拟卷</h2><span class="rt">'+dist.length+' 个</span></div><div class="g3">'+mk(dist)+'</div>';
   box.innerHTML=h||'<div class="noimg">暂无学校信息。</div>';
 }
 
