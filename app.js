@@ -270,7 +270,7 @@ function cardHTML(q, opt){
 
   if(q.stem) h+='<div class="mstem">'+paragraphs(q.stem)+'</div>';
 
-  var renderedTbl={};
+  var renderedTbl={}, renderedTblKeys=[];
   (q.mats||[]).forEach(function(m,i){
     var hasText=!!(m.text||'').trim();
     var hasImg=m.imgs&&m.imgs.length;
@@ -286,7 +286,7 @@ function cardHTML(q, opt){
     if(hasTbl){
       (m.tables||[]).forEach(function(ti){
         var t=(q.tables||[])[ti];
-        if(t){ h+='<div class="tblwrap">'+t+'</div>'; renderedTbl[ti]=1; }
+        if(t){ h+='<div class="tblwrap">'+t+'</div>'; renderedTbl[ti]=1; renderedTblKeys.push(ti); }
       });
     }
     h+='</div>';
@@ -295,11 +295,19 @@ function cardHTML(q, opt){
   (q.tables||[]).forEach(function(t,i){
     if(renderedTbl[i]) return;
     h+='<div class="tblwrap">'+t+'</div>';
+    renderedTblKeys.push(i);
   });
 
+  /* 去重：材料内图片、表格内嵌 <img>、顶层 imgs 三者可能指向同一文件，
+     只允许第一次出现。表格里的图必须算作"已用"，否则会再渲染一遍。 */
   var used={};
   (q.mats||[]).forEach(function(m){ (m.imgs||[]).forEach(function(u){ used[u]=1; }); });
-  var rest=(q.imgs||[]).filter(function(u){ return !used[u]; });
+  renderedTblKeys.forEach(function(ti){
+    var html=(q.tables||[])[ti]||'';
+    var re=/<img[^>]*src="([^"]+)"/g, mm;
+    while((mm=re.exec(html))){ used[mm[1]]=1; used[mm[1].replace(/^images\//,'')]=1; }
+  });
+  var rest=(q.imgs||[]).filter(function(u){ return !used[u] && !used[u.replace(/^images\//,'')]; });
   if(rest.length){
     h+='<div class="qimgs">'+rest.map(function(u){
       return '<img src="'+u+'" alt="题目配图" loading="lazy" data-zoom="1">';
@@ -915,10 +923,10 @@ function renderCities(){
   var arr=MG.cities||[];
   if($('cityTotal')) $('cityTotal').textContent=arr.length+' 市 · '+MG.extGroups+' 组';
   if(!arr.length){ box.innerHTML='<div class="noimg">暂无外地卷。</div>'; return; }
-  box.innerHTML=arr.map(function(x){
+  box.innerHTML='<div class="g3">'+arr.map(function(x){
     return '<button class="mode mini" onclick="startCity(\''+esc(x.n).replace(/'/g,"\\'")+'\')">'+
       '<h3>'+esc(x.n)+'</h3><div class="mt"><i>'+x.c+' 组</i></div></button>';
-  }).join('');
+  }).join('')+'</div>';
 }
 
 /* ===================== 待复习本 ===================== */
