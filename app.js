@@ -330,17 +330,21 @@ function cardHTML(q, opt){
   }
 
   if(!opt.preview){
-    h+='<div class="ansarea"><div class="alab">我的答案（先写自己的，再对答案）</div>'+
-       '<textarea id="ta-'+q.id+'" placeholder="按设问序号分点写，如：(1)……(2)……"></textarea></div>';
+    h+='<div class="ansarea">'+
+       '<div class="ahd2"><span class="ttl">我的答案</span>'+
+       '<span class="sub">先写自己的，再批改评分或查看答案</span></div>'+
+       '<textarea id="ta-'+q.id+'" placeholder="按设问序号分点写，如：(1)……(2)……"></textarea>'+
+       '<div class="aacts">'+
+       '<button class="btn pri sm" id="btnGrade-'+q.id+'" onclick="runGrade('+q.id+')">✎ 批改得分</button>'+
+       '<button class="btn gho sm" id="btnReveal-'+q.id+'" onclick="revealAns('+q.id+')">查看答案</button>'+
+       '</div></div>';
   }
 
   if(!opt.preview){
     var warn=q.ansWarn||q.expNote||q.stemWarn;
     h+=(warn?'<div class="mansw"><div class="noimg" style="margin:0 0 10px">'+esc(warn)+'</div>':'<div class="mansw">')+
       '<div class="ahd"><span class="lb">参考答案与逐问解析</span>'+
-      '<span class="rt">'+((q.subs||[]).length)+' 问</span>'+
-      '<button class="btn gho sm" style="margin-left:auto" id="btnReveal-'+q.id+'" onclick="revealAns('+q.id+')">查看答案</button>'+
-      '<button class="btn gho sm" id="btnGrade-'+q.id+'" onclick="runGrade('+q.id+')">✎ 批改得分</button></div>'+
+      '<span class="rt">'+((q.subs||[]).length)+' 问</span></div>'+
       '<div id="ansBox-'+q.id+'" class="masked">'+ansHTML(q)+'</div>'+
       '<div id="gradeBox-'+q.id+'" class="gradebox"></div></div>';
   }else{
@@ -718,8 +722,16 @@ function renderQ(){
   var ta=$('ta-'+q.id);
   if(ta){
     if(QZ.answers[q.id]!=null && QZ.answers[q.id]!=='') ta.value=QZ.answers[q.id];
+    /* 回答框随内容自动长高，不用反复拖动；最小高度由 CSS 控制 */
+    var grow=function(){
+      ta.style.height='auto';
+      var min=parseFloat(getComputedStyle(ta).minHeight)||170;
+      ta.style.height=Math.max(ta.scrollHeight,min)+'px';
+    };
+    grow();
     ta.addEventListener('input',function(){
       QZ.answers[q.id]=ta.value;
+      grow();
       persistSessSoon();
     });
   }
