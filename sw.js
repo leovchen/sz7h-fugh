@@ -1,9 +1,10 @@
-const BUILD = 'm-2026-12-06-b';
-/* 只预缓存"应用外壳"（约 140KB）。题库分片 1.6MB 不预下载，改为用到时再缓存，
-   避免首次访问就抢首屏带宽 */
+const BUILD = 'm-2026-12-06-c';
+/* 只预缓存"应用外壳"+ 21KB 索引。详情分片按需加载后再缓存，
+   首屏不抢带宽，进练习也只等当前题所在片 */
 const CORE = [
   "./","index.html","app.js",
-  "data/mmeta.js","data/mlesson.js","data/magg.js"
+  "data/mmeta.js","data/mlesson.js","data/magg.js",
+  "data/mindex.js"
 ];
 self.addEventListener('install', e=>{
   e.waitUntil(caches.open(BUILD)
