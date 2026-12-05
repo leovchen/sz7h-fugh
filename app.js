@@ -28,29 +28,21 @@ var LS='sz7h_mat', LSS='sz7h_mat_sess', LSR='sz7h_mat_res';
 /* ===================== 2 数据懒加载 ===================== */
 var DATA_READY=false, _dataP=null;
 
+/* 并行加载数据分片。
+   注意：动态插入 <script> 默认按插入顺序串行下载执行（实测 5 片要 10s），
+   所以这里用 fetch + 间接 eval 并行拉取，代码里只有 window.MD_n=[...] 赋值，安全。 */
 function loadScript(src,tries){
   tries=tries||0;
-  return new Promise(function(res,rej){
-    var s=document.createElement('script');
-    var done=false;
-    var tm=setTimeout(function(){                 /* 单片超时 25s 视为失败 */
-      if(done) return;
-      done=true;
-      s.remove();
-      rejects();
-    },25000);
-    function rejects(){
-      clearTimeout(tm);
-      if(tries<2){                                /* 重试一次 */
-        loadScript(src,tries+1).then(res,rej);
-        return;
-      }
-      rej(new Error(src));
-    }
-    s.src=src+(tries?'?r='+tries:'');
-    s.onload=function(){ if(done) return; done=true; clearTimeout(tm); res(); };
-    s.onerror=function(){ if(done) return; done=true; rejects(); };
-    document.head.appendChild(s);
+  var url=src+(tries?'?r='+tries:'');
+  return fetch(url,{cache:'force-cache'}).then(function(r){
+    if(!r.ok) throw new Error(r.status+' '+src);
+    return r.text();
+  }).then(function(code){
+    /* 用 new Function 在全局作用域执行，等价于 <script> */
+    (new Function(code))();
+  }).catch(function(e){
+    if(tries<2) return loadScript(src,tries+1);
+    throw e;
   });
 }
 function dataFiles(){
