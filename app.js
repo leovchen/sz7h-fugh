@@ -417,7 +417,7 @@ function startOneById(id,fromId){
       if(from && (!SIMSTACK.length || String(SIMSTACK[SIMSTACK.length-1].id)!==String(from.id))){
         SIMSTACK.push({id:from.id,qid:from.qid,paper:from.paper,num:from.num,
           answers:Object.assign({},QZ.answers), revealed:Object.keys(QZ.revealed||{}),
-          i:QZ.i, mode:QZ.mode, kind:QZ.kind});
+          list:(QZ.list||[]).slice(), i:QZ.i, mode:QZ.mode, kind:QZ.kind});
       }
     }else if(!QZ.origin){ SIMSTACK=[]; }
     startQuiz([q],'相似题对比');
@@ -433,12 +433,24 @@ function backToOrigin(){
     var st=SIMSTACK.pop();
     var prev=SIMSTACK[SIMSTACK.length-1]||null;
     if(!q){ toast('原题已不在题库'); QZ.origin=prev; renderQ(); return; }
-    startQuiz([q],(st&&st.mode)||'相似题对比',st&&st.kind);
-    if(st){
+    if(st && st.list && st.list.length){
+      /* 恢复进入相似题之前的完整练习列表与位置，保证「下一题」可继续 */
+      QZ.list=st.list;
+      QZ.i=Math.min(Math.max(0,st.i||0),QZ.list.length-1);
+      QZ.mode=st.mode||'练习'; QZ.kind=st.kind||'';
       QZ.answers=st.answers||{}; QZ.revealed={};
       (st.revealed||[]).forEach(function(id){ QZ.revealed[id]=1; });
+      QZ.marks=loadStore().marks||{};
+      QZ.origin=prev;
+    }else{
+      /* 旧会话兼容：没有保存原列表，只能回到单题 */
+      startQuiz([q],(st&&st.mode)||'相似题对比',st&&st.kind);
+      if(st){
+        QZ.answers=st.answers||{}; QZ.revealed={};
+        (st.revealed||[]).forEach(function(id){ QZ.revealed[id]=1; });
+      }
+      QZ.origin=prev;
     }
-    QZ.origin=prev;
     persistSess(); renderQ();
   });
 }
@@ -539,7 +551,12 @@ var QZ={list:[],i:0,mode:'',answers:{},revealed:{},marks:{},kind:''};
 function persistSess(){
   if(!QZ.list.length){ return; }
   var s={mode:QZ.mode, kind:QZ.kind, ids:QZ.list.map(function(r){ return r.id; }), i:QZ.i,
-         answers:QZ.answers, revealed:Object.keys(QZ.revealed), origin:QZ.origin||null, at:Date.now()};
+         answers:QZ.answers, revealed:Object.keys(QZ.revealed), origin:QZ.origin||null,
+         simstack:(SIMSTACK||[]).map(function(x){
+           return {id:x.id,qid:x.qid,paper:x.paper,num:x.num,answers:x.answers||{},
+                   revealed:x.revealed||[],i:x.i||0,mode:x.mode||'',kind:x.kind||'',
+                   ids:(x.list||[]).map(function(r){ return r.id; })};
+         }), at:Date.now()};
   try{ localStorage.setItem(LSS,JSON.stringify(s)); }catch(e){}
 }
 var _pT=null;
@@ -666,8 +683,14 @@ function enterQuiz(){
     QZ.revealed={};
     (s.revealed||[]).forEach(function(id){ QZ.revealed[id]=1; });
     QZ.origin=s.origin||null;
-    if(QZ.origin && QZ.list.length===1){
-      SIMSTACK=[{id:QZ.origin.id,qid:QZ.origin.qid,paper:QZ.origin.paper,num:QZ.origin.num}];
+    SIMSTACK=(s.simstack||[]).map(function(x){
+      return {id:x.id,qid:x.qid,paper:x.paper,num:x.num,answers:x.answers||{},
+              revealed:x.revealed||[],i:x.i||0,mode:x.mode||'',kind:x.kind||'',
+              list:(x.ids||[]).map(function(id){ return map[id]; }).filter(Boolean)};
+    });
+    if(QZ.origin && !SIMSTACK.length){
+      SIMSTACK=[{id:QZ.origin.id,qid:QZ.origin.qid,paper:QZ.origin.paper,num:QZ.origin.num,
+                 list:list.slice(),i:0,mode:QZ.mode,kind:QZ.kind}];
     }
     QZ.marks=loadStore().marks||{};
     renderQ();
@@ -959,7 +982,7 @@ function finishQuiz(){
   }
   window._result=res;
   clearSess();
-  QZ.list=[]; QZ.i=0;
+  QZ.list=[]; QZ.i=0; SIMSTACK=[]; QZ.origin=null;
   go('result');
   renderResult();
 }
