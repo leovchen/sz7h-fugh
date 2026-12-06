@@ -488,7 +488,7 @@ function cardHTML(q, opt){
   if(!opt.preview){
     h+='<div class="ansarea">'+
        '<div class="ahd2"><span class="ttl">我的答案</span>'+
-       '<span class="sub">先写自己的，再批改评分或查看答案</span></div>'+
+       '<span class="ahint">先写自己的，再批改评分或查看答案</span></div>'+
        '<textarea id="ta-'+q.id+'" placeholder="按设问序号分点写，如：(1)……(2)……"></textarea>'+
        '<div class="aacts">'+
        '<button class="btn pri sm" id="btnGrade-'+q.id+'" onclick="runGrade('+q.id+')">✎ 批改得分</button>'+
@@ -1688,7 +1688,18 @@ function closeLightbox(){
 }
 
 /* ===================== 初始化 ===================== */
+/* Service Worker：离线可用 + 二次访问加速。
+   注意 sw.js 历来存在但从未注册，等于缓存/离线能力全未启用。 */
+function initSW(){
+  if(!('serviceWorker' in navigator)) return;
+  if(location.protocol!=='https:' && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){ /* 失败静默，不影响使用 */ });
+  });
+}
+
 window.addEventListener('DOMContentLoaded',function(){
+  initSW();
   bindLightbox();
   hudUpdate();
   /* 索引若已随页面并行到位，直接用；否则用到时再拉 */
@@ -1733,5 +1744,8 @@ window.randomNext=randomNext; window.startOneById=startOneById; window.pickRando
 window.openLightbox=openLightbox; window.closeLightbox=closeLightbox; window.stepLightbox=stepLightbox;
 window.similarHTML=similarHTML; window.ansHTML=ansHTML; window.cardHTML=cardHTML;
 window.renderQ=renderQ; window.backToOrigin=backToOrigin; window.getQZ=function(){ return QZ; };
+/* 调试/自检接口：供自动化脚本读取内部状态 */
+window.getIndex=function(){ return INDEX; }; window.getAll=function(){ return ALL; };
+window.ensureIdsAsync=ensureIds; window.ensureIndexAsync=ensureIndex; window.ALLREADY=function(){ return ALL_READY; };
 
 })();
