@@ -184,6 +184,13 @@ function prefetchIds(ids){
   idle(pump);
 }
 
+/* 手册正文（hb.js 约 16KB）空闲预热：用户点"满分手册"时不用再等下载。
+   只加载不渲染，失败静默，绝不影响首屏。 */
+function warmHandbook(){
+  /* 手册正文已在构建期静态写入 HTML，无需再预热下载 hb.js。保留空函数以免调用处报错。 */
+  return;
+}
+
 /* 后台预取剩余分片：不显示遮罩、不阻塞，静默完成 */
 var _prefetchStart=false;
 function prefetchRest(){
@@ -1576,8 +1583,14 @@ function ensureHB(){
 }
 function renderHandbook(){
   var body=$('hbBody'); if(!body) return;
+  /* 构建期已把手册正文静态写进 HTML（data-static="1"）：
+     进入手册页无需下载 hb.js、无需拼接渲染，直接可用。 */
+  if(body.dataset.static==='1' && body.textContent.trim().length>500){
+    body.dataset.done='1'; hbHot(); return;
+  }
   if(body.dataset.done){ hbHot(); return; }
   if(!window.MHB){
+    /* 理论上走不到：静态内容已在 HTML 里。仅在内容被外部清空时才回退下载。 */
     body.innerHTML='<div class="noimg">正在载入手册…</div>';
     ensureHB().then(function(){ renderHandbook(); }).catch(function(){
       body.innerHTML='<div class="noimg">手册载入失败，请刷新重试。</div>';
@@ -1720,6 +1733,8 @@ window.addEventListener('DOMContentLoaded',function(){
       ensureIndex().then(function(){
         /* 用户已打开列表页却没数据时，补一次渲染 */
         if(['points','lessons','schools','cities','marks','search'].indexOf(CUR)>=0) enter(CUR);
+        /* 索引到位后再预热手册：此时首屏早已画完，16KB 不抢带宽 */
+        warmHandbook();
       }).catch(function(){});
     },600);
   }
