@@ -42,6 +42,9 @@ function loadScript(src,tries){
     if(!r.ok) throw new Error(r.status+' '+src);
     return r.text();
   }).then(function(code){
+    /* 断网/网关错误时可能拿到 HTML 而不是 JS，直接执行会报难懂的
+       "Unexpected token '<'"。这里先校验内容形态，给出可识别错误。 */
+    if(!code || /^\s*</.test(code)) throw new Error('bad payload '+src);
     /* 用 new Function 在全局作用域执行，等价于 <script> */
     (new Function(code))();
   }).catch(function(e){
