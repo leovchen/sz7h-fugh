@@ -29,17 +29,6 @@ document.addEventListener("error",function(e){
     if(m){ t.src=m[1]; }
   }
 },true);
-
-/* https 时把打标的静态数据脚本改走境内 CDN，失败回退同源 */
-if(location.protocol==="https:"){
-  document.querySelectorAll('script[data-cdn]').forEach(function(s){
-    var rel=s.getAttribute('src');
-    if(rel && /^data\//.test(rel)){
-      s.onerror=function(){this.onerror=null;this.src=rel;};
-      s.src=window.__CDN_BASE+rel+"?v="+window.__VDATA;
-    }
-  });
-}
 </script>
 <link rel="preconnect" href="https://fastly.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://gcore.jsdelivr.net" crossorigin>
@@ -2227,12 +2216,12 @@ body,.mcard,.mstem,.mat .mtext,.sub .stx,.qans .qt,.mexp .eb,
 </div>
 
 <!-- 首屏只加载 11KB 聚合数据；题库分片与手册正文按需拉取 -->
-<script data-cdn src="data/mmeta.js"></script>
-<script data-cdn src="data/mlesson.js"></script>
-<script data-cdn src="data/magg.js"></script>
+<script src="https://fastly.jsdelivr.net/gh/leovchen/sz7h-fugh@main/data/mmeta.js?v=m-20261214k" onerror="this.onerror=null;this.src='data/mmeta.js'"></script>
+<script src="https://fastly.jsdelivr.net/gh/leovchen/sz7h-fugh@main/data/mlesson.js?v=m-20261214k" onerror="this.onerror=null;this.src='data/mlesson.js'"></script>
+<script src="https://fastly.jsdelivr.net/gh/leovchen/sz7h-fugh@main/data/magg.js?v=m-20261214k" onerror="this.onerror=null;this.src='data/magg.js'"></script>
 <!-- 索引 22KB gz：与 app.js 并行下载，首页渲染不依赖它，
      但用户点列表/练习时通常已就绪，省掉一次往返 -->
-<script data-cdn defer src="data/mindex.js"></script>
+<script defer src="https://fastly.jsdelivr.net/gh/leovchen/sz7h-fugh@main/data/mindex.js?v=m-20261214k" onerror="this.onerror=null;this.src='data/mindex.js'"></script>
 <script src="app.js"></script>
 
 <!-- 题库载入遮罩 -->
