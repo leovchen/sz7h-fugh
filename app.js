@@ -10,6 +10,15 @@
      8  满分手册
      9  图片放大
 */
+/* === CDN 图片出口（与 index.html 的 imgUrl 保持一致；本地 http 走同源） === */
+function imgUrl(u){
+  if(!u) return u;
+  if(/^(https?:|data:)/.test(u)) return u;
+  if(location.protocol==="https:" && window.__IMG_BASE && /^images\//.test(u))
+    return window.__IMG_BASE+u;
+  return u;
+}
+
 (function(){
 'use strict';
 
@@ -37,7 +46,7 @@ var DATA_READY=false, _dataP=null;
    所以这里用 fetch + 间接 eval 并行拉取，代码里只有 window.MD_n=[...] 赋值，安全。 */
 function loadScript(src,tries){
   tries=tries||0;
-  var url=src+(tries?'?r='+tries:'');
+  var url=(window.cdnUrl?window.cdnUrl(src):src)+(tries?'?r='+tries:'');
   return fetch(url,{cache:'force-cache'}).then(function(r){
     if(!r.ok) throw new Error(r.status+' '+src);
     return r.text();
@@ -438,7 +447,8 @@ function cardHTML(q, opt){
 
   var srcLabel=esc((q.paper||'本题')+' 第'+(q.num||'')+'题');
   function tblHTML(t){
-    return String(t||'').replace(/<img(?![^>]*\balt\s*=)/gi,'<img alt="表格配图 · '+srcLabel+'"');
+    return String(t||'').replace(/<img(?![^>]*\balt\s*=)/gi,'<img alt="表格配图 · '+srcLabel+'"')
+      .replace(/(\bsrc=")(images\/[^"]+)(")/g,function(_,p,u,q){return p+imgUrl(u)+q;});
   }
 
   var renderedTbl={}, renderedTblKeys=[];
@@ -451,7 +461,7 @@ function cardHTML(q, opt){
     if(hasText) h+='<div class="mtext">'+splitSrc(m.text)+'</div>';
     if(hasImg){
       h+='<div class="mimgs">'+m.imgs.map(function(u){
-        return '<img src="'+u+'" alt="材料'+(i+1)+'配图 · '+srcLabel+'" loading="lazy" data-zoom="1">';
+        return '<img src="'+imgUrl(u)+'" alt="材料'+(i+1)+'配图 · '+srcLabel+'" loading="lazy" data-zoom="1">';
       }).join('')+'</div>';
     }
     if(hasTbl){
