@@ -1,4 +1,4 @@
-const BUILD = 'm-2026-12-06-i';
+const BUILD = 'm-20261214k';
 /* 只预缓存"应用外壳"+ 21KB 索引。详情分片按需加载后再缓存，
    首屏不抢带宽，进练习也只等当前题所在片 */
 const CORE = [
@@ -10,7 +10,7 @@ const CORE = [
 const CONTENT_SCRIPTS = ["hb.js"];
 self.addEventListener('install', e=>{
   e.waitUntil(caches.open(BUILD)
-    .then(c=>Promise.all(CORE.map(u=>c.add(u).catch(()=>0))))
+    .then(c=>{ /* 不预缓存网络资源，避免 install 卡在慢源站 */ return c; })
     .then(()=>self.skipWaiting()));
 });
 self.addEventListener('activate', e=>{
